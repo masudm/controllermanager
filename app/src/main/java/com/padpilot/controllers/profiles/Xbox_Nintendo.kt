@@ -1,14 +1,12 @@
 package com.padpilot.controllers.profiles
 
 import com.padpilot.controllers.ArtSpec
-import com.padpilot.controllers.BodyShape
 import com.padpilot.controllers.ControllerFeature.*
 import com.padpilot.controllers.ControllerMatcher
 import com.padpilot.controllers.ControllerProfile
 import com.padpilot.controllers.FaceLabels
 import com.padpilot.controllers.HardwareId
 import com.padpilot.controllers.Quirk
-import com.padpilot.controllers.StickLayout
 import com.padpilot.controllers.Transport
 import com.padpilot.controllers.Variant
 import com.padpilot.controllers.names
@@ -22,10 +20,7 @@ val XboxWireless = ControllerProfile(
     id = "xbox",
     displayName = "Xbox Wireless Controller",
     maker = "Microsoft",
-    art = ArtSpec(
-        layout = StickLayout.OFFSET, faceLabels = FaceLabels.XBOX,
-        bodyColor = 0xFF33373D, accentColor = 0xFFB9C2CC, hasCaptureButton = true,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX),
     matcher = ControllerMatcher(
         ids = listOf(HardwareId(0x045E)),
         names = names("Xbox Wireless Controller", "Xbox Elite", "Xbox Adaptive"),
@@ -98,10 +93,7 @@ val SwitchPro = ControllerProfile(
     id = "switch-pro",
     displayName = "Nintendo Switch Pro Controller",
     maker = "Nintendo",
-    art = ArtSpec(
-        layout = StickLayout.OFFSET, faceLabels = FaceLabels.NINTENDO,
-        bodyColor = 0xFF2B2D31, accentColor = 0xFF6B7380, hasCaptureButton = true,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
     matcher = ControllerMatcher(ids = listOf(HardwareId(0x057E, 0x2009)), names = names("^Pro Controller$")),
     transport = Transport.CLASSIC,
     features = setOf(RUMBLE, MOTION, PLAYER_LEDS, CLICKABLE_STICKS, HOME_BUTTON),
@@ -140,10 +132,7 @@ val JoyCon = ControllerProfile(
     id = "joycon",
     displayName = "Nintendo Joy-Con (single)",
     maker = "Nintendo",
-    art = ArtSpec(
-        layout = StickLayout.HALF, faceLabels = FaceLabels.NINTENDO,
-        bodyColor = 0xFFE8505B, accentColor = 0xFF2C3240, bodyShape = BodyShape.SLIM,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
     matcher = ControllerMatcher(
         ids = listOf(HardwareId(0x057E, 0x2006), HardwareId(0x057E, 0x2007)),
         names = names("^Joy-Con \\((L|R)\\)"),
@@ -183,7 +172,7 @@ val Switch2 = ControllerProfile(
     id = "switch2",
     displayName = "Switch 2 Pro / Joy-Con 2",
     maker = "Nintendo",
-    art = ArtSpec(layout = StickLayout.OFFSET, faceLabels = FaceLabels.NINTENDO, bodyColor = 0xFF24262B, accentColor = 0xFF5BC0EB),
+    art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
     matcher = ControllerMatcher(names = names("Joy-Con 2", "Switch 2")),
     transport = Transport.LOW_ENERGY,
     features = emptySet(),

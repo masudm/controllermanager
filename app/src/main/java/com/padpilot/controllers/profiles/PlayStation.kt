@@ -7,7 +7,6 @@ import com.padpilot.controllers.ControllerProfile
 import com.padpilot.controllers.FaceLabels
 import com.padpilot.controllers.HardwareId
 import com.padpilot.controllers.Quirk
-import com.padpilot.controllers.StickLayout
 import com.padpilot.controllers.Transport
 import com.padpilot.controllers.Variant
 import com.padpilot.controllers.names
@@ -21,11 +20,7 @@ val DualSense = ControllerProfile(
     id = "dualsense",
     displayName = "PlayStation 5 DualSense",
     maker = "Sony",
-    art = ArtSpec(
-        layout = StickLayout.SYMMETRIC, faceLabels = FaceLabels.SHAPES,
-        bodyColor = 0xFFECEEF2, accentColor = 0xFF1B1E24, hasTouchpad = true, hasLightbar = true,
-        hasCaptureButton = true,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.SHAPES, hasTouchpad = true),
     matcher = ControllerMatcher(
         ids = listOf(HardwareId(SONY, 0x0CE6), HardwareId(SONY, 0x0DF2)),
         names = names("DualSense"),
@@ -81,11 +76,7 @@ val DualShock4 = ControllerProfile(
     id = "dualshock4",
     displayName = "PlayStation 4 DualShock 4",
     maker = "Sony",
-    art = ArtSpec(
-        layout = StickLayout.SYMMETRIC, faceLabels = FaceLabels.SHAPES,
-        bodyColor = 0xFF2A2E36, accentColor = 0xFF8FA3BF, hasTouchpad = true, hasLightbar = true,
-        hasCaptureButton = true,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.SHAPES, hasTouchpad = true),
     matcher = ControllerMatcher(
         ids = listOf(HardwareId(SONY, 0x05C4), HardwareId(SONY, 0x09CC), HardwareId(SONY, 0x0BA0)),
         names = names("^Wireless Controller$", "DUALSHOCK ?4"),
@@ -129,10 +120,7 @@ val DualShock3 = ControllerProfile(
     id = "dualshock3",
     displayName = "PlayStation 3 DualShock 3",
     maker = "Sony",
-    art = ArtSpec(
-        layout = StickLayout.SYMMETRIC, faceLabels = FaceLabels.SHAPES,
-        bodyColor = 0xFF1E2026, accentColor = 0xFF9AA0A6,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.SHAPES),
     matcher = ControllerMatcher(ids = listOf(HardwareId(SONY, 0x0268)), names = names("PLAYSTATION\\(R\\)3", "Sony PLAYSTATION")),
     transport = Transport.CLASSIC,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON, MOTION),

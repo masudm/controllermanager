@@ -10,6 +10,7 @@ import com.padpilot.guide.QuestionStep
 import com.padpilot.platform.SystemCapabilities
 import com.padpilot.scenarios.ScenarioCatalog
 import com.padpilot.scenarios.ScenarioContext
+import com.padpilot.ui.tester.ControllerDrawings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -27,6 +28,16 @@ class CatalogTest {
         assertEquals(ids.size, ids.toSet().size)
         assertNotNull(ControllerCatalog.get("generic"))
         assertNotNull(ControllerCatalog.get("usb"))
+    }
+
+    @Test fun everyHighlightedControlIsOnTheDrawing() {
+        val missing = ControllerCatalog.all.flatMap { p ->
+            val anchors = ControllerDrawings.byProfileId[p.id]?.anchors ?: return@flatMap listOf("${p.id}: no drawing")
+            val highlighted = p.steps.filterIsInstance<ButtonComboStep>().flatMap { it.highlight } +
+                p.steps.filterIsInstance<InfoStep>().flatMap { it.highlight }
+            highlighted.filter { it !in anchors }.map { "${p.id}: $it" }
+        }
+        assertTrue("Run tools/draw_controllers.py after adding: $missing", missing.isEmpty())
     }
 
     @Test fun everyReferencedScenarioExists() {

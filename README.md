@@ -39,6 +39,10 @@ The picker shows a photo for a controller if `app/src/main/assets/controllers/<p
 exists. Otherwise it shows the built-in drawing. Guide steps keep the drawing, because it can highlight
 which buttons to press.
 
+The drawings are original vector art, made by `python3 tools/draw_controllers.py`. Edit that script and run it
+again to change them: it writes the app's images, the button positions used for highlights, and SVG copies in
+`art/controllers/`.
+
 ```bash
 python3 tools/fetch_controller_images.py          # pick freely licensed photos from Wikimedia Commons
 python3 tools/fetch_controller_images.py --manual dualsense ds.png "Sony, used with permission"
@@ -86,13 +90,14 @@ privileged/             Root / Shizuku backends + an app_process helper (Privile
 input/                  Gamepad tracking and live input state (no Bluetooth permission needed)
 features/               Rumble, lights, battery, motion, PlayStation raw HID (root)
 ui/                     Compose UI: guide panel, tester panel (InputStrip), power tools
-tools/                  fetch_controller_images.py
+tools/                  draw_controllers.py, fetch_controller_images.py
 ```
 
 ### Add a controller
-1. Create a `ControllerProfile` in `controllers/profiles/`. Copy a similar one and change the name matcher, drawing, quirks and steps.
+1. Create a `ControllerProfile` in `controllers/profiles/`. Copy a similar one and change the name matcher, quirks and steps.
 2. Add it to `ControllerCatalog.all`.
-3. Run `./gradlew testDebugUnitTest`. The tests check that scenario ids exist, variants are chosen before they're used, every path ends properly, and name matching works.
+3. Add a `draw_*` function with the same id to `tools/draw_controllers.py` and run it.
+4. Run `./gradlew testDebugUnitTest`. The tests check that scenario ids exist, variants are chosen before they're used, every path ends properly, and name matching works.
 
 ### Add a scenario
 1. Add a `Scenario` to `ScenarioCatalog.all`.

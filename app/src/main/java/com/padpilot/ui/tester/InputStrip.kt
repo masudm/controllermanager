@@ -40,7 +40,7 @@ fun InputStrip(spec: ArtSpec, live: LiveInput, modifier: Modifier = Modifier, he
             add(Cell.Trigger(left = true)); add(Cell.Bumper(left = true)); add(Cell.Dpad)
             add(Cell.Stick(left = true)); add(Cell.Small(SmallKind.SELECT))
             if (spec.hasTouchpad) add(Cell.Touchpad)
-            if (spec.hasHomeButton) add(Cell.Small(SmallKind.HOME))
+            add(Cell.Small(SmallKind.HOME))
             add(Cell.Small(SmallKind.START)); add(Cell.Stick(left = false)); add(Cell.Face)
             add(Cell.Bumper(left = false)); add(Cell.Trigger(left = false))
         }

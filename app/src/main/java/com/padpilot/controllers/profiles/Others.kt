@@ -1,14 +1,12 @@
 package com.padpilot.controllers.profiles
 
 import com.padpilot.controllers.ArtSpec
-import com.padpilot.controllers.BodyShape
 import com.padpilot.controllers.ControllerFeature.*
 import com.padpilot.controllers.ControllerMatcher
 import com.padpilot.controllers.ControllerProfile
 import com.padpilot.controllers.FaceLabels
 import com.padpilot.controllers.HardwareId
 import com.padpilot.controllers.Quirk
-import com.padpilot.controllers.StickLayout
 import com.padpilot.controllers.Transport
 import com.padpilot.controllers.Variant
 import com.padpilot.controllers.names
@@ -22,10 +20,7 @@ val Stadia = ControllerProfile(
     id = "stadia",
     displayName = "Stadia Controller",
     maker = "Google",
-    art = ArtSpec(
-        layout = StickLayout.SYMMETRIC, faceLabels = FaceLabels.XBOX,
-        bodyColor = 0xFFF3F1EC, accentColor = 0xFFFF6A3D, hasCaptureButton = true,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX),
     matcher = ControllerMatcher(ids = listOf(HardwareId(0x18D1, 0x9400)), names = names("^Stadia")),
     transport = Transport.LOW_ENERGY,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON),
@@ -79,10 +74,7 @@ val EightBitDo = ControllerProfile(
     id = "8bitdo",
     displayName = "8BitDo controllers",
     maker = "8BitDo",
-    art = ArtSpec(
-        layout = StickLayout.RETRO, faceLabels = FaceLabels.NINTENDO,
-        bodyColor = 0xFFD9D6CF, accentColor = 0xFF6D5BA6, bodyShape = BodyShape.ROUNDED_RECT,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
     matcher = ControllerMatcher(ids = listOf(HardwareId(0x2DC8)), names = names("8BitDo", "8Bitdo")),
     transport = Transport.CLASSIC,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON, MOTION),
@@ -159,10 +151,7 @@ val GameSir = ControllerProfile(
     id = "gamesir",
     displayName = "GameSir controllers",
     maker = "GameSir",
-    art = ArtSpec(
-        layout = StickLayout.OFFSET, faceLabels = FaceLabels.XBOX,
-        bodyColor = 0xFF1F2227, accentColor = 0xFFFF8A00,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX),
     matcher = ControllerMatcher(names = names("GameSir", "Gamesir")),
     transport = Transport.EITHER,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON, MOTION),
@@ -230,10 +219,7 @@ val ShieldController = ControllerProfile(
     id = "shield",
     displayName = "NVIDIA SHIELD controller",
     maker = "NVIDIA",
-    art = ArtSpec(
-        layout = StickLayout.SYMMETRIC, faceLabels = FaceLabels.XBOX,
-        bodyColor = 0xFF15171A, accentColor = 0xFF7AC943, bodyShape = BodyShape.GRIPS,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX),
     matcher = ControllerMatcher(ids = listOf(HardwareId(0x0955)), names = names("NVIDIA Controller", "SHIELD Controller")),
     transport = Transport.VENDOR_APP,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON),
@@ -264,10 +250,7 @@ val SteamController = ControllerProfile(
     id = "steam",
     displayName = "Steam Controller (2015)",
     maker = "Valve",
-    art = ArtSpec(
-        layout = StickLayout.OFFSET, faceLabels = FaceLabels.XBOX,
-        bodyColor = 0xFF2C2F33, accentColor = 0xFF9AA4AE, hasTouchpad = true,
-    ),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX, hasTouchpad = true),
     matcher = ControllerMatcher(ids = listOf(HardwareId(0x28DE)), names = names("SteamController", "Steam Controller")),
     transport = Transport.LOW_ENERGY,
     features = setOf(RUMBLE, TOUCHPAD, MOTION, ANALOG_TRIGGERS),
@@ -301,7 +284,7 @@ val GenericBluetooth = ControllerProfile(
     id = "generic",
     displayName = "Other Bluetooth controller",
     maker = "Any brand",
-    art = ArtSpec(layout = StickLayout.OFFSET, faceLabels = FaceLabels.XBOX, bodyColor = 0xFF3A3F47, accentColor = 0xFF58C4DD),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX),
     matcher = ControllerMatcher(),
     transport = Transport.EITHER,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON),
@@ -333,7 +316,7 @@ val UsbWired = ControllerProfile(
     id = "usb",
     displayName = "Wired / USB controller",
     maker = "Any brand",
-    art = ArtSpec(layout = StickLayout.OFFSET, faceLabels = FaceLabels.XBOX, bodyColor = 0xFF4A4F57, accentColor = 0xFFE0E0E0),
+    art = ArtSpec(faceLabels = FaceLabels.XBOX),
     matcher = ControllerMatcher(),
     transport = Transport.USB_ONLY,
     features = setOf(RUMBLE, ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON),

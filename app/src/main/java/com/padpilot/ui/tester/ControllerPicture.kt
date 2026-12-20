@@ -44,8 +44,8 @@ fun ControllerPicture(profile: ControllerProfile, modifier: Modifier = Modifier)
     val context = LocalContext.current
     val img = remember(profile.id) { ControllerImages.load(context, profile.id) }
     if (img != null) {
-        Image(img, contentDescription = profile.displayName, modifier = modifier.aspectRatio(1.6f), contentScale = ContentScale.Fit)
+        Image(img, contentDescription = profile.displayName, modifier = modifier.aspectRatio(ControllerDrawings.ASPECT_RATIO), contentScale = ContentScale.Fit)
     } else {
-        ControllerArt(profile.art, modifier)
+        ControllerArt(profile, modifier)
     }
 }
