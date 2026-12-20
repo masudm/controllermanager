@@ -45,6 +45,8 @@ data class ButtonComboStep(
     val expect: String,
     val startFrom: String? = null,
     val body: String = "",
+    /** Buttons that force pairing mode when the controller is stuck reconnecting to an old pairing. */
+    val forcePairingButtons: List<String> = buttons,
     override val troubleshooting: List<String> = emptyList(),
     override val onlyForVariants: Set<String> = emptySet(),
 ) : GuideStep

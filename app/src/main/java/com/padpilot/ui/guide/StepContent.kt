@@ -478,6 +478,7 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
                 Text("PadPilot moves on as soon as the controller sends input.", color = PP.textDim)
             }
         }
+        if (phase !is PairPhase.Connected) ReconnectLoopHint(bt.reconnectLoops, vm.steps)
         attempts.takeLast(4).forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -486,6 +487,19 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
         }
         if (profile.transport == Transport.LOW_ENERGY) Text("Tip: this controller uses Bluetooth Low Energy. If it never appears here, Android's pairing screen often finds it.", color = PP.textDim, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/** A controller that connects and drops straight away is replaying a pairing this device has forgotten. */
+@Composable
+private fun ReconnectLoopHint(loops: Map<String, String>, steps: List<GuideStep>) {
+    val name = loops.values.firstOrNull() ?: return
+    val combo = steps.filterIsInstance<ButtonComboStep>().firstOrNull()?.forcePairingButtons
+    val action = combo?.let { "Hold ${it.joinToString(" + ")} until the light flashes fast" } ?: "Put it back into pairing mode (fast flashing)"
+    Text(
+        "$name keeps connecting and dropping straight away. It remembers an old pairing that this TV has deleted. " +
+            "$action, then pick it here again.",
+        color = PP.warn, style = MaterialTheme.typography.titleMedium,
+    )
 }
 
 /** Indirection so the location check stays testable. */

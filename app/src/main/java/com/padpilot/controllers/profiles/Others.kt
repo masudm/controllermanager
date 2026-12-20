@@ -191,7 +191,7 @@ val GameSir = ControllerProfile(
             troubleshooting = listOf("not-found", "wrong-buttons"),
         ),
         ButtonComboStep(
-            id = "nova", title = "Android mode", buttons = listOf("Home", "A"),
+            id = "nova", title = "Android mode", buttons = listOf("Home", "A"), forcePairingButtons = listOf("Screenshot", "Home"),
             highlight = setOf(Control.HOME, Control.A), holdSeconds = 2,
             expect = "The Home light flashes quickly in yellow and it appears as \"GameSir-Nova 2 Lite\".",
             body = "If pairing fails, hold Screenshot + Home to start pairing again. If it still connects and drops straight away " +

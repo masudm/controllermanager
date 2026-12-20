@@ -57,6 +57,11 @@ data class BluetoothState(
     val bonded: List<BondedDevice> = emptyList(),
     val connectedAddresses: Set<String> = emptySet(),
     val pairingRequest: String? = null,
+    /**
+     * Unpaired devices that keep connecting and dropping within a second, address to name.
+     * Usually the controller remembers an old pairing that this device has deleted.
+     */
+    val reconnectLoops: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -74,6 +79,9 @@ class BluetoothRepository(private val context: Context) {
     val bondEvents: SharedFlow<BondEvent> = _bondEvents.asSharedFlow()
 
     private var leScanning = false
+
+    private val connectedSince = HashMap<String, Long>()
+    private val quickDrops = HashMap<String, MutableList<Long>>()
 
     // ---------- permissions ----------
 
@@ -117,17 +125,20 @@ class BluetoothRepository(private val context: Context) {
                     val name = safeName(device)
                     AppLog.i("BT", "bond ${mask(device.address)} ${name ?: ""}: $prev -> $st")
                     _bondEvents.tryEmit(BondEvent(device.address, name, st, prev))
+                    if (st == BluetoothDevice.BOND_BONDED) forgetReconnectLoop(device.address)
                     refreshBonded()
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
                     val d = intent.device() ?: return
                     AppLog.i("BT", "ACL connected ${mask(d.address)} ${safeName(d) ?: ""}")
+                    connectedSince[d.address] = System.currentTimeMillis()
                     _state.update { it.copy(connectedAddresses = it.connectedAddresses + d.address) }
                     refreshBonded()
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     val d = intent.device() ?: return
                     AppLog.i("BT", "ACL disconnected ${mask(d.address)}")
+                    noteDisconnect(d)
                     _state.update { it.copy(connectedAddresses = it.connectedAddresses - d.address) }
                     refreshBonded()
                 }
@@ -276,6 +287,25 @@ class BluetoothRepository(private val context: Context) {
 
     // ---------- helpers ----------
 
+    private fun noteDisconnect(d: BluetoothDevice) {
+        val now = System.currentTimeMillis()
+        val since = connectedSince.remove(d.address) ?: return
+        val quick = now - since < QUICK_DROP_MS
+        val bonded = bondState(d.address) == BluetoothDevice.BOND_BONDED
+        if (!quick || bonded) return
+        val drops = quickDrops.getOrPut(d.address) { mutableListOf() }
+        drops += now
+        drops.removeAll { now - it > QUICK_DROP_WINDOW_MS }
+        if (drops.size < QUICK_DROPS_FOR_LOOP) return
+        AppLog.i("BT", "reconnect loop ${mask(d.address)}: ${drops.size} quick drops")
+        _state.update { it.copy(reconnectLoops = it.reconnectLoops + (d.address to (safeName(d) ?: d.address))) }
+    }
+
+    private fun forgetReconnectLoop(address: String) {
+        quickDrops.remove(address)
+        _state.update { it.copy(reconnectLoops = it.reconnectLoops - address) }
+    }
+
     private fun safeName(d: BluetoothDevice): String? = try { d.name } catch (_: SecurityException) { null }
 
     private fun isGamepadClass(d: BluetoothDevice): Boolean = try {
@@ -294,6 +324,10 @@ class BluetoothRepository(private val context: Context) {
         else getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
 
     companion object {
+        /** A connection this short that ends unpaired was refused during the security check. */
+        private const val QUICK_DROP_MS = 1500L
+        private const val QUICK_DROP_WINDOW_MS = 60_000L
+        private const val QUICK_DROPS_FOR_LOOP = 2
         /** MACs are personal-ish: keep only the last two bytes in logs and reports. */
         fun mask(address: String) = "**:**:**:**:" + address.takeLast(5)
     }
