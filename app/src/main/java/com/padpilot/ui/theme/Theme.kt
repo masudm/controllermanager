@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,10 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 object PP {
     val bg = Color(0xFF0F1218)
@@ -54,6 +58,19 @@ fun PadPilotTheme(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+}
+
+/**
+ * Moves D-pad focus here when this element first appears, so each new guide page can be
+ * driven with the remote straight away. Wrap the page in key(...) to re-trigger per page.
+ */
+fun Modifier.autoFocus(): Modifier = composed {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(80) // let the layout attach first
+        runCatching { requester.requestFocus() }
+    }
+    this.focusRequester(requester)
 }
 
 /**

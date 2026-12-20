@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.QuietButton
 import com.padpilot.ui.theme.SecondaryButton
+import com.padpilot.ui.theme.autoFocus
 import com.padpilot.ui.theme.focusRing
 
 /** The guide area: picker → steps, with troubleshooting and report overlays. */
@@ -70,9 +72,11 @@ fun GuidePanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = Modifi
                 vm.page == Page.POWER_TOOLS -> PowerToolsScreen(vm)
                 vm.page == Page.PICKER -> ControllerPicker(vm, compact)
                 else -> vm.step?.let { step ->
+                    key(step.id, vm.scanNonce) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         StepContent(step, vm)
                         Spacer(Modifier.height(24.dp))
+                    }
                     }
                 }
             }
@@ -151,7 +155,7 @@ private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
         ) {
             items(ControllerCatalog.all, key = { it.id }) { p ->
                 val count = connected.count { it.profile?.id == p.id }
-                ProfileCard(p, count) { vm.start(p) }
+                ProfileCard(p, count, first = p == ControllerCatalog.all.first()) { vm.start(p) }
             }
         }
         Row(Modifier.padding(top = 8.dp)) {
@@ -161,10 +165,10 @@ private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
 }
 
 @Composable
-private fun ProfileCard(p: ControllerProfile, connectedCount: Int, onClick: () -> Unit) {
+private fun ProfileCard(p: ControllerProfile, connectedCount: Int, first: Boolean, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        modifier = Modifier.focusRing(RoundedCornerShape(16.dp)),
+        modifier = (if (first) Modifier.autoFocus() else Modifier).focusRing(RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = PP.card),
     ) {
@@ -191,11 +195,12 @@ private fun TroubleshootPanel(vm: GuideViewModel) {
     val scenarios = ScenarioCatalog.forStep(vm.step, ctx)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Pick what's happening:", color = PP.textDim)
-        scenarios.forEach { s ->
+        scenarios.forEachIndexed { index, s ->
             val open = vm.expandedScenario == s.id
+            val focusHere = if (vm.expandedScenario == null) index == 0 else open
             Card(
                 onClick = { vm.expandedScenario = if (open) null else s.id },
-                modifier = Modifier.fillMaxWidth().focusRing(RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxWidth().then(if (focusHere) Modifier.autoFocus() else Modifier).focusRing(RoundedCornerShape(12.dp)),
                 colors = CardDefaults.cardColors(containerColor = if (open) PP.card else PP.bg),
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -257,8 +262,9 @@ private fun ReportPanel(vm: GuideViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Tell us what happened on this step. The report includes your device model, Android version, the controllers it sees and PadPilot's recent log. MAC addresses are partly hidden.", color = PP.textDim)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            quickPicks.forEach { q ->
-                if (what == q) PrimaryButton("✓ $q", { what = q }) else SecondaryButton(q, { what = q })
+            quickPicks.forEachIndexed { i, q ->
+                val m = if (i == 0) Modifier.autoFocus() else Modifier
+                if (what == q) PrimaryButton("✓ $q", { what = q }, m) else SecondaryButton(q, { what = q }, m)
             }
         }
         OutlinedTextField(

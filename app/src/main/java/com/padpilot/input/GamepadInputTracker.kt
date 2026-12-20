@@ -207,15 +207,20 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
     }
 
     companion object {
+        private val NOT_A_PAD = Regex("remote|virtual|search|keyboard|ir[ _-]?receiver|hdmi|cec", RegexOption.IGNORE_CASE)
+
         fun isGamepad(d: InputDevice): Boolean {
             if (d.isVirtual) return false
             val s = d.sources
             val pad = (s and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
             val stick = (s and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
             if (!pad && !stick) return false
-            // TV remotes sometimes claim SOURCE_GAMEPAD; they never have joystick axes.
-            if (!stick && d.name.contains("remote", ignoreCase = true)) return false
-            return true
+            if (stick) return true
+            // Button-only "gamepads": TV remotes and virtual input devices often claim
+            // SOURCE_GAMEPAD. Require real face buttons and a name that isn't a remote.
+            if (NOT_A_PAD.containsMatchIn(d.name)) return false
+            val keys = d.hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B)
+            return keys.all { it }
         }
 
         fun axisMapFor(d: InputDevice): AxisMap {

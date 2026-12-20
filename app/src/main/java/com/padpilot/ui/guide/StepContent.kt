@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -63,6 +64,7 @@ import com.padpilot.ui.tester.ControllerArt
 import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.SecondaryButton
+import com.padpilot.ui.theme.autoFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -103,10 +105,10 @@ private fun InfoStepView(step: InfoStep, profile: ControllerProfile, vm: GuideVi
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Body(step.body)
         Bullets(step.bullets)
-        if (step.highlight.isNotEmpty()) ControllerArt(profile.art, Modifier.widthIn(max = 420.dp), highlight = step.highlight)
+        if (step.highlight.isNotEmpty()) ControllerArt(profile.art, Modifier.widthIn(max = 320.dp), highlight = step.highlight)
         step.link?.let { LinkWithQr(it) }
         // An info page can end a guide (e.g. "this controller has no Bluetooth").
-        if (vm.stepIndex >= vm.steps.lastIndex) PrimaryButton("Done", vm::home) else PrimaryButton("Next", vm::next)
+        if (vm.stepIndex >= vm.steps.lastIndex) PrimaryButton("Done", vm::home, Modifier.autoFocus()) else PrimaryButton("Next", vm::next, Modifier.autoFocus())
     }
 }
 
@@ -122,22 +124,37 @@ fun LinkWithQr(url: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComboStepView(step: ButtonComboStep, profile: ControllerProfile, vm: GuideViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        step.startFrom?.let { Text("Start with: $it", color = PP.textDim) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            step.buttons.forEachIndexed { i, b ->
-                if (i > 0) Text("+", style = MaterialTheme.typography.headlineSmall, color = PP.textDim)
-                Text(
-                    b, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = PP.bg,
-                    modifier = Modifier.background(PP.highlight, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-                )
+    val instructions: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            step.startFrom?.let { Text("Start with: $it", color = PP.textDim) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                step.buttons.forEachIndexed { i, b ->
+                    if (i > 0) Text("+", style = MaterialTheme.typography.headlineSmall, color = PP.textDim)
+                    Text(
+                        b, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = PP.bg,
+                        modifier = Modifier.background(PP.highlight, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
             }
-            Text("  hold ~${step.holdSeconds}s", style = MaterialTheme.typography.titleMedium, color = PP.text)
+            Text("Hold for about ${step.holdSeconds} s", style = MaterialTheme.typography.titleMedium, color = PP.text)
+            Body(step.body)
+            Text("You should see: ${step.expect}", color = PP.good, style = MaterialTheme.typography.titleMedium)
+            PrimaryButton("It's doing that, next", vm::next, Modifier.autoFocus())
         }
-        ControllerArt(profile.art, Modifier.widthIn(max = 460.dp), highlight = step.highlight)
-        Body(step.body)
-        Text("You should see: ${step.expect}", color = PP.good, style = MaterialTheme.typography.titleMedium)
-        PrimaryButton("It's doing that, next", vm::next)
+    }
+    // Side by side on wide panels (TV), stacked on narrow ones, so everything fits on one screen.
+    BoxWithConstraints {
+        if (maxWidth > 520.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                ControllerArt(profile.art, Modifier.weight(0.45f), highlight = step.highlight)
+                Box(Modifier.weight(0.55f)) { instructions() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ControllerArt(profile.art, Modifier.widthIn(max = 300.dp), highlight = step.highlight)
+                instructions()
+            }
+        }
     }
 }
 
@@ -145,8 +162,11 @@ private fun ComboStepView(step: ButtonComboStep, profile: ControllerProfile, vm:
 private fun VariantStepView(step: ChooseVariantStep, profile: ControllerProfile, vm: GuideViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Body(step.body)
-        profile.variants.forEach { v ->
-            SecondaryButton(if (v.description.isBlank()) v.label else "${v.label}  ·  ${v.description}", { vm.chooseVariant(v.id) }, Modifier.fillMaxWidth())
+        profile.variants.forEachIndexed { i, v ->
+            SecondaryButton(
+                if (v.description.isBlank()) v.label else "${v.label}  ·  ${v.description}", { vm.chooseVariant(v.id) },
+                Modifier.fillMaxWidth().then(if (i == 0) Modifier.autoFocus() else Modifier),
+            )
         }
     }
 }
@@ -157,7 +177,7 @@ private fun QuestionStepView(step: QuestionStep, vm: GuideViewModel) {
         Text(step.question, style = MaterialTheme.typography.titleLarge, color = PP.text)
         Body(step.detail)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(step.yesLabel, vm::next)
+            PrimaryButton(step.yesLabel, vm::next, Modifier.autoFocus())
             SecondaryButton(step.noLabel, { vm.openTroubleshoot(step.noScenario) })
         }
     }
@@ -206,12 +226,13 @@ private fun ForgetStepView(step: ForgetOldPairingStep, profile: ControllerProfil
         if (!hasPerm && !permissionAsked) { permissionAsked = true; bridge.requestBluetoothPermissions { graph.bluetooth.refreshBonded() } }
     }
     // Auto-run when this controller always needs a fresh pairing.
-    LaunchedEffect(stale.size, mustForget) {
-        if (mustForget && stale.isNotEmpty() && !running && waitingForUser == null) runForget()
+    LaunchedEffect(stale.size, mustForget, hasPerm) {
+        if (hasPerm && mustForget && stale.isNotEmpty() && !running && waitingForUser == null) runForget()
     }
-    // Continue automatically once everything is gone.
-    LaunchedEffect(stale.isEmpty(), log.size) {
-        if (stale.isEmpty() && (log.isNotEmpty() || waitingForUser != null || mustForget)) { delay(1200); vm.next() }
+    // Continue automatically once everything is gone. Without the permission the pairing
+    // list just reads as empty, so never treat that as "nothing to forget".
+    LaunchedEffect(stale.isEmpty(), log.size, hasPerm) {
+        if (hasPerm && stale.isEmpty() && (log.isNotEmpty() || waitingForUser != null || mustForget)) { delay(1200); vm.next() }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -220,13 +241,13 @@ private fun ForgetStepView(step: ForgetOldPairingStep, profile: ControllerProfil
             !hasPerm -> {
                 Text("PadPilot needs the Bluetooth permission to see existing pairings.", color = PP.warn)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PrimaryButton("Grant permission", { bridge.requestBluetoothPermissions { graph.bluetooth.refreshBonded() } })
+                    PrimaryButton("Grant permission", { bridge.requestBluetoothPermissions { graph.bluetooth.refreshBonded() } }, Modifier.autoFocus())
                     SecondaryButton("Skip", vm::next)
                 }
             }
             stale.isEmpty() && log.isEmpty() -> {
                 Text("✓ No old pairing for this controller.", color = PP.good, style = MaterialTheme.typography.titleMedium)
-                PrimaryButton("Next", vm::next)
+                PrimaryButton("Next", vm::next, Modifier.autoFocus())
             }
             else -> {
                 if (stale.isNotEmpty()) Text("Found: " + stale.joinToString { it.label }, color = PP.text)
@@ -460,7 +481,7 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (phase is PairPhase.Searching || phase is PairPhase.Failed) SecondaryButton("Search again", { vm.perform(com.padpilot.scenarios.FixAction.RESTART_SCAN) {} })
-            if (caps.hasTvPairingScreen || caps.hasBluetoothSettingsScreen) SecondaryButton("Use Android's pairing screen", { SystemScreens.openPairingFallback(graph.app) })
+            if (caps.hasTvPairingScreen || caps.hasBluetoothSettingsScreen) SecondaryButton("Use Android's pairing screen", { SystemScreens.openPairingFallback(graph.app) }, Modifier.autoFocus())
         }
         if (profile.transport == Transport.LOW_ENERGY) Text("Tip: this controller uses Bluetooth Low Energy. If it never appears here, Android's pairing screen often finds it.", color = PP.textDim, style = MaterialTheme.typography.bodySmall)
     }
@@ -490,7 +511,7 @@ private fun VerifyStepView(profile: ControllerProfile, vm: GuideViewModel) {
         when {
             working != null -> {
                 Text("✓ Controller ${working.number} is working!", color = PP.good, style = MaterialTheme.typography.headlineSmall)
-                ControllerArt((working.profile ?: profile).art, Modifier.widthIn(max = 420.dp), live = working.live)
+                ControllerArt((working.profile ?: profile).art, Modifier.widthIn(max = 320.dp), live = working.live)
             }
             candidates.isEmpty() -> {
                 Text("Waiting for the controller to connect…", style = MaterialTheme.typography.titleLarge)
@@ -505,7 +526,7 @@ private fun VerifyStepView(profile: ControllerProfile, vm: GuideViewModel) {
             }
             else -> {
                 Text("Press any button or move a stick on the controller.", style = MaterialTheme.typography.titleLarge)
-                ControllerArt(profile.art, Modifier.widthIn(max = 420.dp), live = candidates.first().live)
+                ControllerArt(profile.art, Modifier.widthIn(max = 320.dp), live = candidates.first().live)
                 if (elapsed > 12_000) {
                     Text("Connected but nothing happens? That's a known Bluetooth glitch.", color = PP.warn)
                     PrimaryButton("Forget it and pair again", { vm.perform(com.padpilot.scenarios.FixAction.FORGET_AND_REPAIR) {} })
@@ -531,7 +552,7 @@ private fun DoneStepView(step: DoneStep, profile: ControllerProfile, vm: GuideVi
             Text("Next time it won't respond, open PadPilot → ${profile.displayName}. It will forget and re-pair it for you.", color = PP.highlight)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton("Connect another controller", vm::home)
+            PrimaryButton("Connect another controller", vm::home, Modifier.autoFocus())
             SecondaryButton("Start this guide again", { vm.start(profile) })
         }
     }
