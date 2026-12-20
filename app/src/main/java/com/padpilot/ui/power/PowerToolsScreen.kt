@@ -141,6 +141,12 @@ fun PowerToolsScreen(vm: GuideViewModel) {
         }
         log.forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
 
+        val credits = remember { com.padpilot.ui.tester.ControllerImages.credits(graph.app) }
+        if (credits.isNotEmpty()) {
+            Section("Image credits")
+            credits.forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
+        }
+
         Section("")
         SecondaryButton("◀ Back", { vm.back() })
     }

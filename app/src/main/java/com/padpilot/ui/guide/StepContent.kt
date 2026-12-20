@@ -61,6 +61,7 @@ import com.padpilot.platform.SystemScreens
 import com.padpilot.report.ReportBuilder
 import com.padpilot.ui.LocalBridge
 import com.padpilot.ui.tester.ControllerArt
+import com.padpilot.ui.tester.InputStrip
 import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.SecondaryButton
@@ -511,7 +512,7 @@ private fun VerifyStepView(profile: ControllerProfile, vm: GuideViewModel) {
         when {
             working != null -> {
                 Text("✓ Controller ${working.number} is working!", color = PP.good, style = MaterialTheme.typography.headlineSmall)
-                ControllerArt((working.profile ?: profile).art, Modifier.widthIn(max = 320.dp), live = working.live)
+                InputStrip((working.profile ?: profile).art, working.live, Modifier.widthIn(max = 520.dp), height = 44.dp)
             }
             candidates.isEmpty() -> {
                 Text("Waiting for the controller to connect…", style = MaterialTheme.typography.titleLarge)
@@ -526,7 +527,7 @@ private fun VerifyStepView(profile: ControllerProfile, vm: GuideViewModel) {
             }
             else -> {
                 Text("Press any button or move a stick on the controller.", style = MaterialTheme.typography.titleLarge)
-                ControllerArt(profile.art, Modifier.widthIn(max = 320.dp), live = candidates.first().live)
+                InputStrip(profile.art, candidates.first().live, Modifier.widthIn(max = 520.dp), height = 44.dp)
                 if (elapsed > 12_000) {
                     Text("Connected but nothing happens? That's a known Bluetooth glitch.", color = PP.warn)
                     PrimaryButton("Forget it and pair again", { vm.perform(com.padpilot.scenarios.FixAction.FORGET_AND_REPAIR) {} })

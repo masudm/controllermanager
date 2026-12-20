@@ -1,0 +1,2 @@
+# One line per image: <profile id>: <title> by <author>, <license> (<source url>)
+# Written by tools/fetch_controller_images.py. Shown in the app under Power tools → Image credits.

@@ -8,9 +8,8 @@ Pick your controller, follow a step-by-step guide, and PadPilot handles the Blue
 
 Connected controllers appear as live testers: buttons, sticks, triggers, rumble, lights, touchpad and motion.
 
-> **Status: prototype, not yet compiled.** It was written in an environment that couldn't reach
-> `dl.google.com`, so the first build will probably surface a handful of small compile errors. Fix
-> them in Android Studio before installing.
+> **Status: prototype.** It builds and passes lint and unit tests, and it runs on an Android 11 TV
+> emulator. It has not been tried with real controllers yet.
 
 ## Build & install
 
@@ -35,10 +34,41 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The app shows up in the Android TV launcher (it declares a leanback banner) and also works on phones and tablets.
 
+## Controller photos
+
+The picker shows a photo for a controller if `app/src/main/assets/controllers/<profile id>.jpg|png|webp`
+exists. Otherwise it shows the built-in drawing. Guide steps keep the drawing, because it can highlight
+which buttons to press.
+
+```bash
+python3 tools/fetch_controller_images.py          # pick freely licensed photos from Wikimedia Commons
+python3 tools/fetch_controller_images.py --manual dualsense ds.png "Sony, used with permission"
+```
+
+The script keeps only CC0 / CC BY / CC BY-SA / public-domain files and writes attribution to
+`assets/controllers/CREDITS.txt`, which the app shows under Power tools → Image credits (CC BY needs
+that). Manufacturer press photos are copyrighted, and press-kit terms usually cover editorial use only.
+Use `--manual` for those only if you have permission to ship them in an app.
+
+## Developing without a controller
+
+Debug builds can show a demo DualSense with animated input:
+
+```bash
+adb shell am start -n com.padpilot/.MainActivity --ez demo true
+```
+
 ## Layout
 
 - **Landscape (TV):** controllers on the left 40%, guide on the right 60%.
 - **Portrait:** guide on top 70%, controllers below 30%.
+
+Each connected controller is a compact row:
+- line 1: number, type and battery
+- line 2: one line of outline icons (L2 L1, D-pad, left stick, Select, touchpad, Home, Start, right stick, face buttons, R1 R2) that light up, fill or move with live input
+- line 3: the "hold L2 + R2 for 3 s" rumble test
+
+"Tests" expands per-motor rumble, lights, motion, touchpad, adaptive triggers and raw details.
 
 Every guide page has a **This isn't happening** button. It lists the known scenarios for that
 step, with one-click fixes. If none of them match, it builds a report: a file saved on the device,
@@ -56,7 +86,8 @@ bluetooth/              Public API wrapper, hidden API calls, Companion Device M
 privileged/             Root / Shizuku backends + an app_process helper (PrivilegedMain)
 input/                  Gamepad tracking and live input state (no Bluetooth permission needed)
 features/               Rumble, lights, battery, motion, PlayStation raw HID (root)
-ui/                     Compose UI: guide panel, tester panel, power tools
+ui/                     Compose UI: guide panel, tester panel (InputStrip), power tools
+tools/                  fetch_controller_images.py
 ```
 
 ### Add a controller

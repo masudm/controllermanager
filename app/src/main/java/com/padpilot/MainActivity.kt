@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity(), ActivityBridge {
                 PadPilotTheme { MainScreen() }
             }
         }
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) graph.input.startDemo(lifecycleScope)
         // Pointer capture lets the tester read controller touchpads directly while locked.
         lifecycleScope.launch {
             snapshotFlow { graph.inputLock.value }.collect { locked -> updatePointerCapture(locked) }

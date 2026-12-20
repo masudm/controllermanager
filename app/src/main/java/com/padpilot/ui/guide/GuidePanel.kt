@@ -50,7 +50,7 @@ import com.padpilot.report.ScenarioReport
 import com.padpilot.scenarios.ScenarioCatalog
 import com.padpilot.ui.LocalBridge
 import com.padpilot.ui.power.PowerToolsScreen
-import com.padpilot.ui.tester.ControllerArt
+import com.padpilot.ui.tester.ControllerPicture
 import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.QuietButton
@@ -173,7 +173,7 @@ private fun ProfileCard(p: ControllerProfile, connectedCount: Int, first: Boolea
         colors = CardDefaults.cardColors(containerColor = PP.card),
     ) {
         Column(Modifier.padding(12.dp)) {
-            ControllerArt(p.art, Modifier.fillMaxWidth())
+            ControllerPicture(p, Modifier.fillMaxWidth())
             Text(p.displayName, fontWeight = FontWeight.SemiBold, color = PP.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(p.maker, color = PP.textDim, style = MaterialTheme.typography.labelMedium)
             if (connectedCount > 0) Text("● $connectedCount connected", color = PP.good, style = MaterialTheme.typography.labelMedium)

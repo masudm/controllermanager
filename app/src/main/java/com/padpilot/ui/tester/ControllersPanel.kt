@@ -7,6 +7,7 @@ import android.os.Build
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -143,24 +144,22 @@ private fun ControllerRow(c: ConnectedController, compact: Boolean, vm: GuideVie
     val bt by graph.bluetooth.state.collectAsState()
     val address = c.bluetoothAddress ?: bt.bonded.firstOrNull { it.name == c.name }?.address
 
-    Card(colors = CardDefaults.cardColors(containerColor = PP.card), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(0.42f)) {
-                    Text("Controller ${c.number}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = PP.accent)
-                    Text(c.typeLabel, color = PP.text, fontWeight = FontWeight.SemiBold)
-                    if (!compact) Text("${c.name} · ${c.idLabel}", color = PP.textDim, style = MaterialTheme.typography.bodySmall)
-                    BatteryLine(c.deviceId)
-                    val last = c.live.lastEvent
-                    Text(if (last.isEmpty()) "Press something…" else "Last: $last", color = PP.textDim, style = MaterialTheme.typography.bodySmall)
-                }
-                ControllerArt(spec, Modifier.weight(0.58f), live = c.live)
+    Card(colors = CardDefaults.cardColors(containerColor = PP.card), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Line 1: number, type, battery, last input
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Controller ${c.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = PP.accent)
+                Text(c.typeLabel, color = PP.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                BatteryLine(c.deviceId)
             }
-            RumbleHoldTest(c)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(if (expanded) "Hide tests" else "More tests", { expanded = !expanded })
-                c.profile?.let { p -> SecondaryButton("Not responding? Re-pair", { vm.start(p, repair = true) }) }
-                if (address != null) SecondaryButton("Forget", {
+            // Line 2: every button as a small outline that lights up
+            InputStrip(spec, c.live, height = if (compact) 30.dp else 38.dp)
+            // Line 3: rumble prompt + actions
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f)) { RumbleHoldTest(c) }
+                SmallAction(if (expanded) "Less" else "Tests") { expanded = !expanded }
+                c.profile?.let { p -> SmallAction("Re-pair") { vm.start(p, repair = true) } }
+                if (address != null) SmallAction("Forget") {
                     scope.launch {
                         val o = graph.bonds.forget(address, c.name)
                         vm.status = when (o) {
@@ -169,11 +168,25 @@ private fun ControllerRow(c: ConnectedController, compact: Boolean, vm: GuideVie
                             is Outcome.Failed -> "Couldn't forget ${c.name}: ${o.reason}"
                         }
                     }
-                })
+                }
             }
-            if (expanded) AdvancedTests(c, address, vm)
+            if (expanded) {
+                val last = c.live.lastEvent
+                Text(if (last.isEmpty()) "${c.name} · ${c.idLabel}" else "${c.name} · ${c.idLabel} · last: $last",
+                    color = PP.textDim, style = MaterialTheme.typography.bodySmall)
+                AdvancedTests(c, address, vm)
+            }
         }
     }
+}
+
+@Composable
+private fun SmallAction(label: String, onClick: () -> Unit) {
+    androidx.compose.material3.TextButton(
+        onClick = onClick,
+        modifier = Modifier.focusRing(RoundedCornerShape(50)).height(32.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+    ) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable
@@ -182,7 +195,7 @@ private fun BatteryLine(deviceId: Int) {
     LaunchedEffect(deviceId) { while (true) { delay(30_000); reading = Battery.read(deviceId) } }
     reading?.let { r ->
         val pct = r.percent?.let { "$it%" } ?: "?"
-        Text("🔋 $pct${if (r.charging == true) " charging" else ""}", color = if ((r.percent ?: 100) < 20) PP.warn else PP.textDim, style = MaterialTheme.typography.bodySmall)
+        Text("🔋 $pct${if (r.charging == true) "+" else ""}", color = if ((r.percent ?: 100) < 20) PP.warn else PP.textDim, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -221,12 +234,13 @@ private fun RumbleHoldTest(c: ConnectedController) {
     }
 
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Hold both triggers for 3 s to test rumble", color = PP.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            if (support is Support.No && !rawPossible) Text("not supported", color = PP.textDim, style = MaterialTheme.typography.labelSmall)
-        }
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-        result?.let { Text(it, color = if (it.startsWith("Rumbling")) PP.good else PP.textDim, style = MaterialTheme.typography.bodySmall) }
+        val unsupported = support is Support.No && !rawPossible
+        Text(
+            result ?: if (unsupported) "Rumble: not supported" else "Hold L2 + R2 for 3 s to test rumble",
+            color = if (result?.startsWith("Rumbling") == true) PP.good else PP.textDim,
+            style = MaterialTheme.typography.labelSmall, maxLines = 1,
+        )
+        if (!unsupported) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(3.dp))
     }
 }
 

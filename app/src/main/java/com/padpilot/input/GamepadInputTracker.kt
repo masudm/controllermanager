@@ -20,6 +20,7 @@ import com.padpilot.platform.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class TouchPoint(val id: Int, val x: Float, val y: Float)
 
@@ -134,10 +135,46 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
         byDeviceId = buildMap {
             list.forEach { c -> put(c.deviceId, c); c.siblingIds.forEach { put(it, c) } }
         }
-        _controllers.value = list
+        _controllers.value = list + listOfNotNull(demo)
     }
 
     fun controllerFor(deviceId: Int): ConnectedController? = byDeviceId[deviceId]
+
+    // ---------- debug demo controller (UI work without hardware) ----------
+
+    private var demo: ConnectedController? = null
+
+    /**
+     * Debug builds only: adds a fake DualSense with animated input. Start with
+     * `adb shell am start -n com.padpilot/.MainActivity --ez demo true`.
+     */
+    fun startDemo(scope: kotlinx.coroutines.CoroutineScope) {
+        if (demo != null) return
+        val live = LiveInput()
+        demo = ConnectedController(
+            deviceId = -1, descriptor = "demo", name = "DualSense Wireless Controller (demo)",
+            vendorId = 0x054C, productId = 0x0CE6, number = 1,
+            profile = ControllerCatalog.get("dualsense"), siblingIds = emptySet(), bluetoothAddress = null,
+            axisMap = AxisMap(MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER),
+            live = live,
+        )
+        _controllers.value = _controllers.value + demo!!
+        scope.launch {
+            var t = 0
+            val keys = listOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_DPAD_UP)
+            while (true) {
+                val a = t / 10.0
+                live.lx = kotlin.math.cos(a).toFloat() * 0.8f; live.ly = kotlin.math.sin(a).toFloat() * 0.8f
+                live.rx = -0.6f; live.ry = 0.3f
+                live.lt = ((kotlin.math.sin(a / 2) + 1) / 2).toFloat(); live.rt = 0.25f
+                keys.forEachIndexed { i, k -> live.pressed[k] = (t / 15) % keys.size == i }
+                live.touches = listOf(TouchPoint(0, 0.3f + 0.4f * ((t % 40) / 40f), 0.5f))
+                live.note("demo")
+                t++
+                kotlinx.coroutines.delay(100)
+            }
+        }
+    }
 
     /** Returns true if the event came from a tracked controller. */
     fun onKey(e: KeyEvent): Boolean {
