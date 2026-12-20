@@ -645,109 +645,119 @@ def draw_xbox_one_s():
 
 
 def draw_xbox_elite2():
-    """Elite Series 2: dark shell, metal d-pad, profile lights under the home button (paddles are on the back)."""
-    d = draw_offset_pad("xbox/elite2", ("#4A4F57", "#2B2F35", "#16181B"), RIM_ON_DARK, (GLYPH_WHITE,) * 4,
-                        BUTTON_BLACK, "#0B0C0E", "#AEB6C1", ("#FFFFFF", "#CBD3DD"), disc=True)
-    d.path(circle_path(310, 272, 54), fill=vertical(218, 326, "#D5DAE1", "#8A929E"), stroke="#5C636E", width=2)
-    d.cross_pad(310, 272, 46, 32, ("#C3C9D1", "#7C8593"), rim="#5C636E")
-    d.glyph("cross", 400, 96, 17, "#6B7480", 4)
+    """Elite Series 2: dark shell, grey letters, faceted metal d-pad, silver stick rings, profile button."""
+    d = draw_offset_pad("xbox/elite2", ("#4A4F57", "#2B2F35", "#16181B"), RIM_ON_DARK, ("#AEB6C1",) * 4,
+                        BUTTON_BLACK, "#0B0C0E", "#C3C9D1", ("#D5DAE1", "#8A929E"), disc=True)
+    d.path(circle_path(310, 272, 54), fill=vertical(218, 326, "#9AA2AD", "#4A505A"), stroke="#2B2F36", width=2)
+    d.cross_pad(310, 272, 46, 32, ("#7C8593", "#3B4048"), rim="#2B2F36")
+    d.glyph("cross", 400, 96, 17, "#4A505A", 4)
+    d.pill(None, 400, 197, 26, 12)
     for index in range(3):
-        d.path(circle_path(384 + index * 16, 140, 3.5), fill="#FFFFFF" if index == 0 else "#5C636E")
+        d.path(circle_path(372, 258 + index * 13, 3), fill="#FFFFFF" if index == 0 else "#5C636E")
     d.pair_button(334, 55)
     return d
 
 
+PRO2_GREY = ("#CDCFDB", "#B3B6C5", "#9396A8")
+
+
 def draw_8bitdo_pro2():
-    """Pro 2: SNES-style body with long grips, both sticks low, grey with dark grips."""
+    """Pro 2: lavender-grey SNES-style body with long grips, dark d-pad, black buttons with coloured letters."""
     d = Drawing("8bitdo/pro2")
     d.shoulders([(120, 128), (150, 88), (220, 74), (290, 76), (312, 104)], [(158, 92), (176, 60), (220, 50), (262, 58), (274, 88)],
-                ("#6E7683", "#3B4048"), "#2B2F36", (214, 84), (218, 64))
+                ("#B3B6C5", "#8C8FA0"), "#6E7183", (214, 84), (218, 64))
     d.body([(400, 98), (300, 96), (200, 96), (124, 112), (72, 164), (50, 250), (60, 350), (90, 440), (140, 476), (196, 470), (238, 430),
-            (276, 404), (330, 400), (400, 398)], vertical(96, 476, "#C9CDD3", "#A7ADB8", "#7C8593"), "#5C636E")
-    d.both_sides([(56, 300), (60, 350), (90, 440), (140, 476), (196, 470), (238, 430), (226, 380), (160, 330)],
-                 fill=vertical(300, 476, "#4A505A", "#2B2F36"), stroke="#24272C", width=2)
-    d.path(circle_path(184, 210, 74), fill="#B4B9C1", stroke="#8F97A3", width=2)
-    d.cross_pad(184, 210, 52, 34)
-    nintendo = (("A", 0, 52, "B"), ("B", 56, 0, "A"), ("X", -56, 0, "Y"), ("Y", 0, -52, "X"))
-    for control, dx, dy, glyph in nintendo:
-        d.button(control, 616 + dx, 210 + dy, 26, glyph, GLYPH_WHITE, ("#4A505A", "#24272C"), "#17191D", glyph_size=0.4)
-    d.stick("L3", 300, 320, 42)
-    d.stick("R3", 500, 320, 42)
-    d.pill("SELECT", 356, 196, 36, 16)
-    d.pill("START", 444, 196, 36, 16)
-    d.button("HOME", 400, 250, 15, "circle", GLYPH_WHITE, glyph_width=2)
-    d.button(None, 400, 150, 11, "plus", GLYPH_WHITE, glyph_width=1.6)
-    for index in range(4):
-        d.path(circle_path(376 + index * 16, 372, 3.5), fill="#7BD88F" if index == 0 else "#5C636E")
-    d.path(rounded_path(372, 90, 56, 12, 6), fill="#2B2F36", stroke="#5C636E", width=1.5)
-    d.path(rounded_path(386, 92, 14, 8, 4), fill="#C3C9D1")
+            (276, 404), (330, 400), (400, 398)], vertical(96, 476, *PRO2_GREY), "#7A7E90")
+    d.cross_pad(188, 191, 52, 34, ("#4A505A", "#17191D"), arrows="#8F97A3")
+    lettering = (("A", 0, 50, "B", "#E5484D"), ("B", 54, 0, "A", "#3FBF6F"), ("X", -54, 0, "Y", "#4C9BE8"), ("Y", 0, -50, "X", "#E040A0"))
+    for control, dx, dy, glyph, color in lettering:
+        d.button(control, 608 + dx, 191 + dy, 25, glyph, color, ("#3B4048", "#111316"), "#0B0C0E", glyph_size=0.42, glyph_width=3)
+    d.path(rounded_path(325, 170, 150, 40, 20), fill="#A7AABA", stroke="#8C8FA0", width=1.5)
+    d.pill("SELECT", 369, 190, 40, 15, ("#5C606E", "#2B2E36"))
+    d.pill("START", 431, 190, 40, 15, ("#5C606E", "#2B2E36"))
+    d.stick("L3", 293, 290, 42)
+    d.stick("R3", 507, 290, 42)
+    d.button(None, 188, 290, 13, None, colors=PRO2_GREY[:2], rim="#7A7E90")
+    d.button("HOME", 612, 290, 13, "circle", "#7A7E90", PRO2_GREY[:2], "#7A7E90", glyph_width=1.8)
+    for index in range(3):
+        d.path(circle_path(388 + index * 12, 254, 2.8), fill="#4A505A")
+    d.pill(None, 400, 280, 22, 11, PRO2_GREY[:2], "#7A7E90")
     d.pair_button(470, 98)
     return d
 
 
 def draw_8bitdo_ultimate():
-    """Ultimate: offset sticks like an Xbox pad, Nintendo letter layout, lit rings round the sticks."""
+    """Ultimate (Bluetooth): white, offset sticks, black buttons with Nintendo letters, lit home button."""
     d = Drawing("8bitdo/ultimate")
-    d.shoulders(XBOX_BUMPER, XBOX_TRIGGER, ("#4C525C", "#1C1E22"), "#0E1013", (242, 48), (226, 26))
-    d.body(XBOX_OUTLINE, vertical(48, 480, "#4A4F57", "#2B2F35", "#16181B"), RIM_ON_DARK)
-    for x, y in ((226, 158), (494, 272)):
-        d.path(circle_path(x, y, 52), stroke="#8E7CFF", width=3, alpha=0.8)
-    d.stick("L3", 226, 158, 40)
-    d.stick("R3", 494, 272, 40)
-    d.cross_pad(310, 272, 46, 30)
-    nintendo = (("A", 0, 44, "B"), ("B", 45, 0, "A"), ("X", -45, 0, "Y"), ("Y", 0, -44, "X"))
+    d.shoulders(XBOX_BUMPER, XBOX_TRIGGER, ("#FFFFFF", "#BEC6D0"), RIM_ON_LIGHT, (242, 48), (226, 26))
+    d.body(XBOX_OUTLINE, vertical(48, 480, "#FFFFFF", "#F1F3F6", "#C3CAD4"), RIM_ON_LIGHT)
+    d.stick("L3", 192, 149, 40)
+    d.stick("R3", 495, 268, 40)
+    d.cross_pad(296, 268, 46, 30, ("#4A505A", "#17191D"))
+    nintendo = (("A", 0, 43, "B"), ("B", 44, 0, "A"), ("X", -44, 0, "Y"), ("Y", 0, -43, "X"))
     for control, dx, dy, glyph in nintendo:
-        d.button(control, 584 + dx, 158 + dy, 22, glyph, GLYPH_WHITE)
-    d.button("SELECT", 352, 158, 12, "minus", glyph_width=2)
-    d.button("START", 448, 158, 12, "plus", glyph_width=2)
-    d.button("HOME", 400, 96, 21, "circle", "#8E7CFF", glyph_width=2.4)
-    d.button(None, 400, 210, 11, "plus", GLYPH_WHITE, glyph_width=1.6)
+        d.button(control, 599 + dx, 175 + dy, 21, glyph, GLYPH_WHITE)
+    d.path(circle_path(400, 107, 24), stroke="#8FD3F5", width=3)
+    d.button("HOME", 400, 107, 19, None, colors=BUTTON_WHITE, rim="#AEB6C1")
+    d.button("SELECT", 352, 166, 11, "minus", GLYPH_DARK, BUTTON_WHITE, "#AEB6C1", glyph_width=1.8)
+    d.button(None, 400, 166, 11, None, colors=BUTTON_WHITE, rim="#AEB6C1")
+    d.button("START", 448, 166, 11, "plus", GLYPH_DARK, BUTTON_WHITE, "#AEB6C1", glyph_width=1.8)
+    d.pill(None, 400, 212, 24, 12, BUTTON_WHITE, "#AEB6C1")
+    for index in range(3):
+        d.path(circle_path(400, 252 + index * 14, 3), fill="#4A505A")
     d.pair_button(466, 55)
     return d
 
 
 def draw_gamesir_t4pro():
-    """T4 Pro: see-through smoky shell, offset sticks, round lit home button."""
-    d = draw_offset_pad("gamesir/t4pro", ("#4C5560", "#2B3138", "#15181C"), "#8F97A3", (GLYPH_WHITE,) * 4,
-                        BUTTON_BLACK, "#0B0C0E", "#2B2F36", ("#5FD3F3", "#2C8FB0"))
+    """T4 Pro: smoky see-through shell, lit face buttons, blue ring round the right stick."""
+    d = draw_offset_pad("gamesir/t4pro", ("#4C5560", "#2B3138", "#15181C"), "#8F97A3", (XBOX_GREEN, XBOX_RED, XBOX_BLUE, XBOX_YELLOW),
+                        BUTTON_BLACK, "#0B0C0E", "#2B2F36", ("#FFFFFF", "#CBD3DD"))
+    d.path(circle_path(494, 272, 53), stroke="#3D8BFF", width=6)
+    for index in range(4):
+        d.path(rounded_path(436, 244 + index * 15, 8, 9, 2), fill="#3D8BFF", alpha=0.85)
+    d.button(None, 360, 206, 10, None)
+    d.button("CAPTURE", 440, 206, 10, "circle", GLYPH_WHITE, glyph_width=1.4)
     for points in ([(150, 200), (200, 260), (210, 340)], [(160, 120), (250, 96), (320, 110)]):
         d.both_sides(points, closed=False, stroke="#7C8593", width=1.5, alpha=0.5)
-    d.button("CAPTURE", 400, 206, 11, "circle", GLYPH_WHITE, glyph_width=1.6)
     d.pair_button(466, 55)
     return d
 
 
 def draw_gamesir_g7pro():
-    """G7 Pro: Xbox-style pad, white with a black faceplate band across the top."""
-    d = draw_offset_pad("gamesir/g7pro", ("#FFFFFF", "#ECEFF3", "#C3CAD4"), RIM_ON_LIGHT, (XBOX_GREEN, XBOX_RED, XBOX_BLUE, XBOX_YELLOW),
-                        BUTTON_BLACK, "#0B0C0E", "#3B4048", ("#FFFFFF", "#CBD3DD"))
-    d.path(curve([(300, 64), (400, 58), (500, 64), (488, 124), (400, 130), (312, 124)]), fill=vertical(58, 130, "#2B2F36", "#16181B"),
-           stroke="#0B0C0E", width=1.5)
-    d.button("HOME", 400, 96, 25, "cross", "#6B7480", ("#FFFFFF", "#CBD3DD"), "#0B0C0E", glyph_width=4)
+    """G7 Pro: black shell whose faceplate fades from red at the top, round d-pad, black buttons, Share and M."""
+    d = draw_offset_pad("gamesir/g7pro", ("#A3252D", "#2B2F35", "#141619"), RIM_ON_DARK, ("#8F97A3",) * 4,
+                        BUTTON_BLACK, "#0B0C0E", "#2B2F36", ("#FFFFFF", "#CBD3DD"), disc=True)
+    d.glyph("cross", 400, 96, 17, "#4A505A", 4)
+    d.pill("CAPTURE", 400, 197, 28, 14)
+    d.pill(None, 400, 330, 28, 14)
+    d.glyph("M", 400, 330, 4, GLYPH_WHITE, 1.3)
     d.pair_button(466, 55)
     return d
 
 
-def draw_gamesir_x2s():
-    """X2s: two handles that clip either side of a phone."""
-    d = Drawing("gamesir/x2s")
-    d.path(rounded_path(196, 150, 408, 210, 18), fill=vertical(150, 360, "#2B2F36", "#16181B"), stroke="#5C636E", width=2)
-    d.path(rounded_path(208, 162, 384, 186, 10), fill=vertical(162, 348, "#33415A", "#1D2533"))
-    for x in (100, 700):
-        d.path(rounded_path(x - 104, 120, 208, 270, 60), fill=vertical(120, 390, "#4A505A", "#24272C", "#16181B"), stroke="#0B0C0E", width=2)
-        d.path(rounded_path(x - 104, 112, 208, 20, 10), fill=vertical(112, 132, "#6E7683", "#3B4048"), stroke="#0B0C0E", width=1.5)
-    d.anchor("L1", 100, 118, 30)
-    d.anchor("R1", 700, 118, 30)
-    d.stick("L3", 92, 196, 34)
-    d.cross_pad(112, 306, 36, 24)
-    d.face_buttons(706, 198, 36, 35, 17, "ABXY", (XBOX_GREEN, XBOX_RED, XBOX_BLUE, XBOX_YELLOW))
-    d.stick("R3", 688, 306, 34)
-    d.button("SELECT", 170, 150, 9, "view", glyph_width=1.4)
-    d.button("START", 630, 150, 9, "menu", glyph_width=1.4)
-    d.button("HOME", 160, 360, 11, "circle", GLYPH_WHITE, glyph_width=1.6)
-    d.button("PAIR", 640, 360, 11, "circle", GLYPH_WHITE, glyph_width=1.6)
-    return d
+X2S_BLUE = ("#5CC2F2", "#2D8BC0")
 
+
+def draw_gamesir_x2s():
+    """X2s: two dark grey handles either side of a phone, blue shoulders and d-pad."""
+    d = Drawing("gamesir/x2s")
+    d.path(rounded_path(180, 128, 440, 244, 22), fill=vertical(128, 372, "#F4F6F9", "#D5DAE1"), stroke="#8F97A3", width=2)
+    for left, right in ((20, 190), (610, 780)):
+        d.path(rounded_path(left, 114, right - left, 272, 44), fill=vertical(114, 386, "#4A505A", "#2B2F36", "#1C1E22"), stroke="#0B0C0E", width=2)
+    d.path(rounded_path(26, 100, 60, 22, 10), fill=vertical(100, 122, *X2S_BLUE), stroke="#1E5F85", width=1.5)
+    d.path(rounded_path(714, 100, 60, 22, 10), fill=vertical(100, 122, *X2S_BLUE), stroke="#1E5F85", width=1.5)
+    d.anchor("L1", 56, 110, 30)
+    d.anchor("R1", 744, 110, 30)
+    d.stick("L3", 92, 200, 34, cap=("#C3C9D1", "#8F97A3"))
+    d.cross_pad(92, 290, 34, 22, X2S_BLUE, rim="#1E5F85")
+    d.face_buttons(712, 196, 28, 27, 13, "ABXY", (GLYPH_WHITE,) * 4, colors=X2S_BLUE, rim="#1E5F85", glyph_width=2)
+    d.stick("R3", 712, 290, 34, cap=("#C3C9D1", "#8F97A3"))
+    d.button("SELECT", 46, 148, 8)
+    d.button("START", 754, 148, 8)
+    d.button("HOME", 150, 336, 9, "circle", GLYPH_WHITE, glyph_width=1.2)
+    d.button("PAIR", 650, 336, 9, "circle", GLYPH_WHITE, glyph_width=1.2)
+    return d
 
 ALL = (draw_dualsense, draw_dualshock4, draw_dualshock3, draw_xbox, draw_switch_pro, draw_joycon, draw_switch2, draw_stadia, draw_8bitdo,
        draw_gamesir, draw_shield, draw_steam, draw_generic, draw_usb,
