@@ -30,6 +30,7 @@ BUTTON_BLACK = ("#3B4048", "#17191D")
 BUTTON_WHITE = ("#FFFFFF", "#D3D8DF")
 BUTTON_CLEAR = ("#F7F9FB", "#C6CCD5")
 
+PRO2_GREY = ("#CDCFDB", "#B3B6C5", "#9396A8")
 XBOX_GREEN, XBOX_RED, XBOX_BLUE, XBOX_YELLOW = "#6CC24A", "#F0524F", "#4C9BE8", "#F5C33B"
 SHAPE_GREEN, SHAPE_RED, SHAPE_BLUE, SHAPE_PINK = "#4FD0AE", "#F0686C", "#86AEEA", "#DF97C9"
 
@@ -481,7 +482,8 @@ def draw_switch_pro():
 
 
 def draw_switch2():
-    d = draw_switch_body("switch2", ("#3F444D", "#2B2E34", "#202327"), ("#33373E", "#1A1C20"), "#DDE2E9")
+    # Opaque grey shell: the grips are the same colour, unlike the first Pro Controller's clear ones.
+    d = draw_switch_body("switch2", ("#5A6069", "#464B53", "#363A41"), ("#464B53", "#363A41"), "#DDE2E9")
     d.path(rounded_path(388, 272, 24, 24, 5), fill=vertical(272, 296, *BUTTON_BLACK), stroke="#5C636E", width=1.5)
     d.path("M405,279.5 C396,274 392,294 405,288.5", stroke=GLYPH_WHITE, width=2)
     return d
@@ -548,12 +550,10 @@ def draw_stadia():
 def draw_8bitdo():
     d = Drawing("8bitdo")
     d.shoulders([(120, 128), (150, 88), (220, 74), (290, 76), (312, 104)], [(158, 92), (176, 60), (220, 50), (262, 58), (274, 88)],
-                ("#A7ADB8", "#6E7683"), "#4A505A", (214, 84), (218, 64))
+                ("#B3B6C5", "#8C8FA0"), "#6E7183", (214, 84), (218, 64))
     d.body([(400, 98), (300, 96), (200, 96), (124, 112), (72, 164), (52, 240), (66, 320), (116, 378), (186, 402), (242, 404), (282, 418),
-            (330, 412), (362, 396), (400, 394)], vertical(96, 418, "#F3F1EC", "#E2DFD8", "#B8B4AB"), "#8C8982")
-    d.path(circle_path(182, 226, 80), fill="#D6D2CA", stroke="#B8B4AB", width=2)
-    d.path(circle_path(616, 226, 102), fill=vertical(124, 328, "#8F8CA0", "#6F6C80"), stroke="#5C596B", width=2)
-    d.cross_pad(182, 226, 54, 35)
+            (330, 412), (362, 396), (400, 394)], vertical(96, 418, *PRO2_GREY), "#7A7E90")
+    d.cross_pad(182, 226, 54, 35, ("#4A505A", "#17191D"))
     light, deep = ("#C3B9EC", "#9788D2"), ("#7560C4", "#4B389A")
     for control, dx, dy, glyph, colors in (("A", 0, 54, "B", deep), ("B", 58, 0, "A", deep), ("X", -58, 0, "Y", light), ("Y", 0, -54, "X", light)):
         d.button(control, 616 + dx, 226 + dy, 27, glyph, GLYPH_WHITE, colors, "#3D3954", glyph_size=0.4)
@@ -561,10 +561,10 @@ def draw_8bitdo():
     d.stick("R3", 498, 330, 44)
     d.pill("SELECT", 362, 204, 42, 18)
     d.pill("START", 438, 204, 42, 18)
-    d.button(None, 124, 330, 12, "circle", "#6E7683", ("#F3F1EC", "#C9C5BC"), "#8C8982", glyph_width=2)
-    d.button("HOME", 594, 366, 14, "house", "#4A505A", ("#F3F1EC", "#C9C5BC"), "#8C8982", glyph_width=2)
+    d.button(None, 124, 330, 12, "circle", "#6E7683", PRO2_GREY[:2], "#7A7E90", glyph_width=2)
+    d.button("HOME", 594, 366, 14, "house", "#4A505A", PRO2_GREY[:2], "#7A7E90", glyph_width=2)
     for index in range(4):
-        d.path(circle_path(376 + index * 16, 372, 3.5), fill="#7BD88F" if index == 0 else "#8C8982")
+        d.path(circle_path(376 + index * 16, 372, 3.5), fill="#7BD88F" if index == 0 else "#7A7E90")
     d.pair_button(452, 98)
     return d
 
@@ -658,7 +658,6 @@ def draw_xbox_elite2():
     return d
 
 
-PRO2_GREY = ("#CDCFDB", "#B3B6C5", "#9396A8")
 
 
 def draw_8bitdo_pro2():
