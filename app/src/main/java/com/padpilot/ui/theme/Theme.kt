@@ -1,6 +1,11 @@
 package com.padpilot.ui.theme
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -13,19 +18,26 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object PP {
     val bg = Color(0xFF0F1218)
@@ -60,6 +72,11 @@ fun PadPilotTheme(content: @Composable () -> Unit) {
     )
 }
 
+private const val AUTO_FOCUS_DELAY_MS = 80L
+
+/** Long enough for [autoFocus] to land and for the scroll that brings the focused item into view. */
+private const val SETTLE_AFTER_AUTO_FOCUS_MS = 250L
+
 /**
  * Moves D-pad focus here when this element first appears, so each new guide page can be
  * driven with the remote straight away. Wrap the page in key(...) to re-trigger per page.
@@ -67,10 +84,52 @@ fun PadPilotTheme(content: @Composable () -> Unit) {
 fun Modifier.autoFocus(): Modifier = composed {
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        delay(80) // let the layout attach first
+        delay(AUTO_FOCUS_DELAY_MS) // let the layout attach first
         runCatching { requester.requestFocus() }
     }
     this.focusRequester(requester)
+}
+
+/** Share of the visible height that one arrow press scrolls when no button is further along. */
+private const val REMOTE_SCROLL_FRACTION = 0.6f
+
+/**
+ * Vertical scrolling that works with only a remote's arrows. Up/Down move between buttons as
+ * usual; when the next button would be outside this area (or there is none), the area scrolls
+ * instead, so text past the last button can still be read. Focus leaves once the end is reached.
+ */
+fun Modifier.remoteVerticalScroll(): Modifier = composed {
+    val state = rememberScrollState()
+    // Focusing a button at the bottom scrolls the page down; put the start of the page
+    // (e.g. which buttons to hold) back in view. Down still scrolls to the button.
+    LaunchedEffect(Unit) {
+        delay(SETTLE_AFTER_AUTO_FOCUS_MS)
+        state.scrollTo(0)
+    }
+    this.scrollWithRemote(state).verticalScroll(state)
+}
+
+/** The arrow-key behaviour of [remoteVerticalScroll], for lazy lists that own their [state]. */
+@OptIn(ExperimentalComposeUiApi::class)
+fun Modifier.scrollWithRemote(state: ScrollableState): Modifier = composed {
+    val scope = rememberCoroutineScope()
+    var viewportHeight by remember { mutableIntStateOf(0) }
+    this
+        .onSizeChanged { viewportHeight = it.height }
+        .focusProperties {
+            exit = { direction ->
+                val distance = viewportHeight * REMOTE_SCROLL_FRACTION
+                val scrollBy = when {
+                    direction == FocusDirection.Down && state.canScrollForward -> distance
+                    direction == FocusDirection.Up && state.canScrollBackward -> -distance
+                    else -> 0f
+                }
+                val atEnd = scrollBy == 0f
+                if (!atEnd) scope.launch { state.animateScrollBy(scrollBy) }
+                if (atEnd) FocusRequester.Default else FocusRequester.Cancel
+            }
+        }
+        .focusGroup()
 }
 
 /**

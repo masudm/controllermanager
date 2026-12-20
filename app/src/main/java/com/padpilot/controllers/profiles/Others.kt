@@ -160,7 +160,7 @@ val GameSir = ControllerProfile(
         Variant("t4pro", "T4 Pro", ""),
         Variant("g7pro", "G7 Pro", "Mode switch on the back"),
         Variant("x2s", "X2s Bluetooth (phone clip)", ""),
-        Variant("nova", "Nova / Nova Lite / Nova 2 Lite", ""),
+        Variant("nova", "Nova 2 Lite (Nova Lite 2)", ""),
         Variant("other", "Other GameSir", ""),
     ),
     steps = listOf(
@@ -191,10 +191,11 @@ val GameSir = ControllerProfile(
             troubleshooting = listOf("not-found", "wrong-buttons"),
         ),
         ButtonComboStep(
-            id = "nova", title = "Force pairing mode", buttons = listOf("Logo/Home", "Screenshot"),
-            highlight = setOf(Control.HOME, Control.CAPTURE), holdSeconds = 3,
-            expect = "The light flashes quickly.",
-            body = "To change mode, hold View + Menu to cycle XInput → Switch → Android until the Android colour shows (see the manual).",
+            id = "nova", title = "Android mode", buttons = listOf("Home", "A"),
+            highlight = setOf(Control.HOME, Control.A), holdSeconds = 2,
+            expect = "The Home light flashes quickly in yellow and it appears as \"GameSir-Nova 2 Lite\".",
+            body = "If pairing fails, hold Screenshot + Home to start pairing again. If it still connects and drops straight away " +
+                "(seen on NVIDIA SHIELD), use DS4 mode instead: hold Home + B until the light flashes blue; it appears as \"Wireless Controller\".",
             onlyForVariants = setOf("nova"),
             troubleshooting = listOf("not-found", "wrong-buttons"),
         ),

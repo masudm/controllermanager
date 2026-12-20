@@ -2,6 +2,7 @@ package com.padpilot.input
 
 import android.content.Context
 import android.hardware.input.InputManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.InputDevice
@@ -53,6 +54,17 @@ class LiveInput {
 /** Which axes this particular device uses (they vary by driver). */
 data class AxisMap(val rightX: Int, val rightY: Int, val leftTrigger: Int?, val rightTrigger: Int?)
 
+/** An input device that isn't a gamepad, such as a TV remote, keyboard or mouse. */
+data class OtherInputDevice(val name: String, val kind: InputKind)
+
+enum class InputKind(val label: String) {
+    REMOTE("Remote"),
+    KEYBOARD_AND_MOUSE("Keyboard and mouse"),
+    MOUSE("Mouse"),
+    KEYBOARD("Keyboard"),
+    BUTTONS("Buttons"),
+}
+
 data class ConnectedController(
     val deviceId: Int,
     val descriptor: String,
@@ -82,6 +94,9 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
 
     private val _controllers = MutableStateFlow<List<ConnectedController>>(emptyList())
     val controllers: StateFlow<List<ConnectedController>> = _controllers.asStateFlow()
+
+    private val _otherDevices = MutableStateFlow<List<OtherInputDevice>>(emptyList())
+    val otherDevices: StateFlow<List<OtherInputDevice>> = _otherDevices.asStateFlow()
 
     private var byDeviceId: Map<Int, ConnectedController> = emptyMap()
 
@@ -123,7 +138,7 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
                 name = d.name,
                 vendorId = d.vendorId,
                 productId = d.productId,
-                number = d.controllerNumber.takeIf { it > 0 } ?: (index + 1),
+                number = index + 1,
                 profile = ControllerCatalog.identify(d.name, d.vendorId, d.productId),
                 siblingIds = siblings,
                 bluetoothAddress = HiddenBluetooth.inputDeviceAddress(d),
@@ -136,6 +151,10 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
             list.forEach { c -> put(c.deviceId, c); c.siblingIds.forEach { put(it, c) } }
         }
         _controllers.value = list + listOfNotNull(demo)
+        _otherDevices.value = devices
+            .filter { !isGamepad(it) && it.id !in byDeviceId && isUserFacing(it) }
+            .groupBy { it.name }
+            .map { (name, parts) -> OtherInputDevice(name, kindOf(name, parts)) }
     }
 
     fun controllerFor(deviceId: Int): ConnectedController? = byDeviceId[deviceId]
@@ -244,6 +263,7 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
     }
 
     companion object {
+        private val REMOTE = Regex("remote", RegexOption.IGNORE_CASE)
         private val NOT_A_PAD = Regex("remote|virtual|search|keyboard|ir[ _-]?receiver|hdmi|cec", RegexOption.IGNORE_CASE)
 
         fun isGamepad(d: InputDevice): Boolean {
@@ -252,12 +272,32 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
             val pad = (s and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
             val stick = (s and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
             if (!pad && !stick) return false
-            if (stick) return true
-            // Button-only "gamepads": TV remotes and virtual input devices often claim
-            // SOURCE_GAMEPAD. Require real face buttons and a name that isn't a remote.
+            // Remotes, virtual devices and keyboard/mouse receivers often claim gamepad or
+            // joystick sources (an HP receiver reports a joystick for its media keys).
             if (NOT_A_PAD.containsMatchIn(d.name)) return false
+            if (stick) return true
             val keys = d.hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B)
             return keys.all { it }
+        }
+
+        /** Devices a person plugged in or paired, not the TV box's own internal inputs. */
+        private fun isUserFacing(d: InputDevice): Boolean {
+            if (d.isVirtual) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return d.isExternal
+            return d.supportsSource(InputDevice.SOURCE_KEYBOARD) || d.supportsSource(InputDevice.SOURCE_MOUSE)
+        }
+
+        /** One receiver often shows up as several devices with the same name: judge them together. */
+        private fun kindOf(name: String, parts: List<InputDevice>): InputKind {
+            val mouse = parts.any { it.supportsSource(InputDevice.SOURCE_MOUSE) }
+            val keyboard = parts.any { it.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC }
+            return when {
+                REMOTE.containsMatchIn(name) -> InputKind.REMOTE
+                mouse && keyboard -> InputKind.KEYBOARD_AND_MOUSE
+                mouse -> InputKind.MOUSE
+                keyboard -> InputKind.KEYBOARD
+                else -> InputKind.BUTTONS
+            }
         }
 
         fun axisMapFor(d: InputDevice): AxisMap {

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +32,8 @@ import com.padpilot.ui.guide.LinkWithQr
 import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.SecondaryButton
+import com.padpilot.ui.theme.autoFocus
+import com.padpilot.ui.theme.remoteVerticalScroll
 import kotlinx.coroutines.launch
 
 /**
@@ -54,7 +54,7 @@ fun PowerToolsScreen(vm: GuideViewModel) {
 
     LaunchedEffect(Unit) { graph.privileged.refresh(); graph.bluetooth.refreshBonded() }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().remoteVerticalScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Section("This device")
         Line(caps.summary)
         Check("Bluetooth", caps.hasBluetooth)
@@ -103,7 +103,8 @@ fun PowerToolsScreen(vm: GuideViewModel) {
 
         Section("Bluetooth tools")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton("Restart Bluetooth", { vm.perform(FixAction.RESTART_BLUETOOTH) {} }, enabled = !vm.busy)
+            // Always present, so the remote lands inside this page; Up scrolls back to the text above.
+            PrimaryButton("Restart Bluetooth", { vm.perform(FixAction.RESTART_BLUETOOTH) {} }, Modifier.autoFocus(), enabled = !vm.busy)
             SecondaryButton("Forget unused controllers", { vm.perform(FixAction.FORGET_UNUSED) {} }, enabled = !vm.busy)
             SecondaryButton("Bluetooth settings", { SystemScreens.tryStart(graph.app, SystemScreens.bluetoothSettings()) })
             if (caps.hasTvPairingScreen) SecondaryButton("Android pairing screen", { SystemScreens.openPairingFallback(graph.app) })

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -58,6 +59,7 @@ import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.SecondaryButton
 import com.padpilot.ui.theme.focusRing
+import com.padpilot.ui.theme.scrollWithRemote
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -66,6 +68,7 @@ import kotlinx.coroutines.launch
 fun ControllersPanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = Modifier) {
     val graph = LocalBridge.current.graph
     val controllers by graph.input.controllers.collectAsState()
+    val otherDevices by graph.input.otherDevices.collectAsState()
     val bt by graph.bluetooth.state.collectAsState()
     var locked by graph.inputLock
 
@@ -111,7 +114,8 @@ fun ControllersPanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = 
             }
         }
         Spacer(Modifier.height(8.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+        val listState = rememberLazyListState()
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f).scrollWithRemote(listState)) {
             if (controllers.isEmpty()) item {
                 Text(
                     "No controllers yet. Connect one with the guide and it appears here as a live tester.",
@@ -128,6 +132,12 @@ fun ControllersPanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = 
                             vm.start(ControllerCatalog.get(d.profileId ?: "generic") ?: ControllerCatalog.get("generic")!!, repair = true)
                         })
                     }
+                }
+            }
+            if (otherDevices.isNotEmpty()) {
+                item { Text("Other input devices", color = PP.textDim, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp)) }
+                items(otherDevices, key = { "other-" + it.name }) { d ->
+                    Text("${d.kind.label} · ${d.name}", color = PP.textDim, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

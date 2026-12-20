@@ -45,6 +45,7 @@ GLYPHS = {
     "triangle": "M0,-.85 L.82,.55 L-.82,.55 Z",
     "plus": "M-.8,0 L.8,0 M0,-.8 L0,.8",
     "minus": "M-.8,0 L.8,0",
+    "M": "M-.6,.8 L-.6,-.8 L0,.2 L.6,-.8 L.6,.8",
     "menu": "M-.8,-.55 L.8,-.55 M-.8,0 L.8,0 M-.8,.55 L.8,.55",
     "view": "M-.8,-.75 L.3,-.75 L.3,.25 L-.8,.25 Z M-.3,.25 L-.3,.75 L.8,.75 L.8,-.25 L.3,-.25",
     "share": "M-.8,0 L-.8,.7 L.8,.7 L.8,0 M0,.3 L0,-.8 M-.4,-.4 L0,-.8 L.4,-.4",
@@ -399,12 +400,33 @@ def draw_xbox():
     return d
 
 
+GAMESIR_ORANGE = "#F05A1A"
+GAMESIR_LIGHT_RING = "#F0412A"
+GAMESIR_GREY = ("#E6E9ED", "#C3C9D1")
+GAMESIR_RIM = "#9AA2AD"
+
+
 def draw_gamesir():
-    d = draw_offset_pad("gamesir", ("#FFFFFF", "#E9ECF1", "#B9C1CC"), RIM_ON_LIGHT, (GLYPH_WHITE,) * 4,
-                        BUTTON_WHITE, "#98A0AB", "#FF8A00", ("#FFB04D", "#F07C00"))
-    d.both_sides([(120, 214), (170, 300), (190, 372), (176, 456)], closed=False, stroke="#AEB6C1", width=2)
-    d.glyph("house", 400, 95, 11, "#FFFFFF", 2.8)
-    d.button("CAPTURE", 400, 206, 12, "circle", GLYPH_DARK, BUTTON_WHITE, "#98A0AB", glyph_width=1.8)
+    """Nova Lite 2: white shell, lit rings round the sticks, round d-pad disc, orange letters."""
+    d = Drawing("gamesir")
+    d.shoulders(XBOX_BUMPER, XBOX_TRIGGER, GAMESIR_GREY, GAMESIR_RIM, (242, 48), (226, 26))
+    d.body(XBOX_OUTLINE, vertical(48, 480, "#FFFFFF", "#F1F3F6", "#CDD3DB"), RIM_ON_LIGHT)
+    for x, y in ((228, 153), (494, 244)):
+        d.path(circle_path(x, y, 50), fill="#F4F5F7", stroke=GAMESIR_LIGHT_RING, width=7)
+    d.stick("L3", 228, 153, 38, ring=GAMESIR_LIGHT_RING, cap=("#D9DDE3", "#A9B0BA"), well="#F4F5F7")
+    d.stick("R3", 494, 244, 38, ring=GAMESIR_LIGHT_RING, cap=("#D9DDE3", "#A9B0BA"), well="#F4F5F7")
+    d.path(circle_path(317, 244, 55), fill=vertical(189, 299, *GAMESIR_GREY), stroke=GAMESIR_RIM, width=2)
+    d.cross_pad(317, 244, 44, 30, ("#C9CED5", "#A3AAB4"), rim="#8F97A3")
+    d.face_buttons(578, 155, 42, 42, 23, "ABXY", (GAMESIR_ORANGE,) * 4, colors=BUTTON_WHITE, rim="#AEB6C1")
+    d.pill("SELECT", 340, 103, 18, 34, GAMESIR_GREY, GAMESIR_RIM)
+    d.glyph("view", 340, 103, 5.5, GLYPH_DARK, 1.4)
+    d.pill("START", 460, 103, 18, 34, GAMESIR_GREY, GAMESIR_RIM)
+    d.glyph("menu", 460, 103, 5.5, GLYPH_DARK, 1.4)
+    d.path(circle_path(400, 83, 26), stroke="#C77DFF", width=4)
+    d.button("HOME", 400, 83, 21, "circle", GLYPH_DARK, ("#F4F5F7", "#CDD3DB"), GAMESIR_RIM, glyph_size=0.55, glyph_width=2)
+    d.pill("CAPTURE", 400, 132, 40, 18, GAMESIR_GREY, GAMESIR_RIM)
+    d.pill(None, 400, 290, 42, 20, GAMESIR_GREY, GAMESIR_RIM)
+    d.glyph("M", 400, 290, 5, GLYPH_DARK, 1.5)
     d.pair_button(466, 55)
     return d
 

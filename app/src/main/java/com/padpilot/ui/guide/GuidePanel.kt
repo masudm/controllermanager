@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,6 +54,7 @@ import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.QuietButton
 import com.padpilot.ui.theme.SecondaryButton
+import com.padpilot.ui.theme.remoteVerticalScroll
 import com.padpilot.ui.theme.autoFocus
 import com.padpilot.ui.theme.focusRing
 
@@ -73,7 +73,7 @@ fun GuidePanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = Modifi
                 vm.page == Page.PICKER -> ControllerPicker(vm, compact)
                 else -> vm.step?.let { step ->
                     key(step.id, vm.scanNonce) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxSize().remoteVerticalScroll()) {
                         StepContent(step, vm)
                         Spacer(Modifier.height(24.dp))
                     }
@@ -142,6 +142,9 @@ private fun Footer(vm: GuideViewModel) {
 
 // ---------------------------------------------------------------- picker
 
+/** Space around the grid so a focused card's ring and scale-up aren't clipped. */
+private val FOCUS_RING_ROOM = 10.dp
+
 @Composable
 private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
     val graph = LocalBridge.current.graph
@@ -151,6 +154,7 @@ private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
             columns = GridCells.Adaptive(if (compact) 150.dp else 200.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(FOCUS_RING_ROOM),
             modifier = Modifier.weight(1f),
         ) {
             items(ControllerCatalog.all, key = { it.id }) { p ->
@@ -193,7 +197,7 @@ private fun TroubleshootPanel(vm: GuideViewModel) {
         locationEnabled = SystemCapabilities.isLocationEnabled(graph.app),
     )
     val scenarios = ScenarioCatalog.forStep(vm.step, ctx)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().remoteVerticalScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Pick what's happening:", color = PP.textDim)
         scenarios.forEachIndexed { index, s ->
             val open = vm.expandedScenario == s.id
@@ -259,7 +263,7 @@ private fun ReportPanel(vm: GuideViewModel) {
     val bt by graph.bluetooth.state.collectAsState()
     val priv by graph.privileged.state.collectAsState()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().remoteVerticalScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Tell us what happened on this step. The report includes your device model, Android version, the controllers it sees and PadPilot's recent log. MAC addresses are partly hidden.", color = PP.textDim)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             quickPicks.forEachIndexed { i, q ->
