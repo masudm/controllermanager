@@ -3,7 +3,7 @@
 Fetch real controller photos for PadPilot's picker from Wikimedia Commons, keeping only
 freely licensed files (CC0 / CC BY / CC BY-SA / public domain) and recording attribution.
 
-Usage (run from the padpilot/ folder):
+Usage (run from the repository root):
     python3 tools/fetch_controller_images.py            # interactive: pick a photo per controller
     python3 tools/fetch_controller_images.py --auto     # take the first freely licensed match
     python3 tools/fetch_controller_images.py --only dualsense stadia

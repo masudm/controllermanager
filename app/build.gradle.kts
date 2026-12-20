@@ -7,7 +7,7 @@ plugins {
 // Where "This isn't happening" reports go. The QR code on the report screen opens a
 // pre-filled "new issue" page here. Override with -PreportUrl=... or in gradle.properties.
 val reportUrl: String = (project.findProperty("reportUrl") as String?)
-    ?: "https://github.com/masudm/scratch/issues/new"
+    ?: "https://github.com/masudm/controllermanager/issues/new"
 
 android {
     namespace = "com.padpilot"

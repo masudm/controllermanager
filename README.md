@@ -17,7 +17,6 @@ Requirements: Android Studio (Ladybug or newer) or the Android SDK command-line 
 and SDK platform 35.
 
 ```bash
-cd padpilot
 ./gradlew assembleDebug          # APK at app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest      # catalog consistency tests (JVM, no device)
 ```
@@ -73,7 +72,7 @@ Each connected controller is a compact row:
 Every guide page has a **This isn't happening** button. It lists the known scenarios for that
 step, with one-click fixes. If none of them match, it builds a report: a file saved on the device,
 plus a QR code that opens a pre-filled GitHub issue on your phone. Set where reports go with
-`-PreportUrl=https://github.com/<you>/<repo>/issues/new` (the default is this repo, which is private).
+`-PreportUrl=https://github.com/<you>/<repo>/issues/new` (the default is this repo).
 
 ## How it's organised
 
