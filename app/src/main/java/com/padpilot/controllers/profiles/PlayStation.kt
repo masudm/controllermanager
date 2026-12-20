@@ -34,10 +34,7 @@ val DualSense = ControllerProfile(
     features = setOf(RUMBLE, TOUCHPAD, LIGHTBAR, PLAYER_LEDS, MOTION, ADAPTIVE_TRIGGERS, HD_HAPTICS, BATTERY,
         ANALOG_TRIGGERS, CLICKABLE_STICKS, HOME_BUTTON),
     quirks = setOf(Quirk.REMEMBERS_ONE_HOST, Quirk.WAKES_CONSOLE, Quirk.PAIRING_CONFIRMATION_POPUP),
-    variants = listOf(
-        Variant("standard", "DualSense"),
-        Variant("edge", "DualSense Edge", "Has back paddles and swappable sticks"),
-    ),
+    variants = emptyList(),
     steps = listOf(
         CommonSteps.charge(" If it was last used with a PS5, turn the PS5 fully off so the controller doesn't reconnect to it."),
         ButtonComboStep(
@@ -74,6 +71,7 @@ val DualSense = ControllerProfile(
         "Pairs over normal Bluetooth.",
         "Touchpad, motion and light bar need Android 12+ to be visible to apps.",
         "Pairing here disconnects it from your PS5 until you plug it back in.",
+        "DualSense Edge pairs exactly the same way.",
     ),
     extraScenarios = listOf("console-lost-pairing", "firmware", "touchpad-not-working", "rumble-not-working"),
     sortOrder = 10,

@@ -46,7 +46,10 @@ object PrivilegedMain {
     /**
      * Without a Context, BluetoothAdapter needs an attribution source on Android 12+.
      * Try the default first, then one that names the shell package.
+     * (Lint's BlockedPrivateApi check assumes app code; this runs under app_process, where the
+     * app hidden-API policy doesn't apply.)
      */
+    @SuppressLint("BlockedPrivateApi", "SoonBlockedPrivateApi")
     private fun adapter(): BluetoothAdapter {
         try {
             @Suppress("DEPRECATION")

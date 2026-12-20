@@ -63,8 +63,9 @@ val XboxWireless = ControllerProfile(
             noScenario = "firmware",
             onlyForVariants = setOf("series", "one-s", "elite2"),
         ),
-        CommonSteps.charge(" If an Xbox console is nearby, turn it off so the controller doesn't wake it."),
-        CommonSteps.forgetOld(),
+        CommonSteps.charge(" If an Xbox console is nearby, turn it off so the controller doesn't wake it.")
+            .copy(onlyForVariants = setOf("series", "one-s", "elite2")),
+        CommonSteps.forgetOld().copy(onlyForVariants = setOf("series", "one-s", "elite2")),
         ButtonComboStep(
             id = "pair-mode",
             title = "Put it in pairing mode",

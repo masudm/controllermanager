@@ -62,7 +62,7 @@ class CompanionPairing(private val context: Context, private val caps: SystemCap
 
     /** CompanionDeviceManager.removeBond(int) — API 36, called reflectively so we compile on SDK 35. */
     @SuppressLint("MissingPermission")
-    fun removeBond(associationId: Int): Boolean = try {
+    fun removeBond(associationId: Int): Boolean = if (Build.VERSION.SDK_INT < 36) false else try {
         val m = CompanionDeviceManager::class.java.getMethod("removeBond", Int::class.javaPrimitiveType)
         (m.invoke(cdm, associationId) as Boolean).also { AppLog.i("CDM", "removeBond($associationId) -> $it") }
     } catch (t: Throwable) {

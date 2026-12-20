@@ -99,7 +99,7 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
     }
 
     fun refresh() {
-        val devices = im.inputDeviceIds.mapNotNull { InputDevice.getDevice(it) }
+        val devices = im.inputDeviceIds.toList().mapNotNull { InputDevice.getDevice(it) }
         val pads = devices.filter { isGamepad(it) }
         val seenDescriptors = pads.map { it.descriptor }.toSet()
         firstSeen.keys.retainAll(seenDescriptors)

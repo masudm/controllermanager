@@ -105,7 +105,8 @@ private fun InfoStepView(step: InfoStep, profile: ControllerProfile, vm: GuideVi
         Bullets(step.bullets)
         if (step.highlight.isNotEmpty()) ControllerArt(profile.art, Modifier.widthIn(max = 420.dp), highlight = step.highlight)
         step.link?.let { LinkWithQr(it) }
-        PrimaryButton("Next", vm::next)
+        // An info page can end a guide (e.g. "this controller has no Bluetooth").
+        if (vm.stepIndex >= vm.steps.lastIndex) PrimaryButton("Done", vm::home) else PrimaryButton("Next", vm::next)
     }
 }
 

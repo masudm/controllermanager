@@ -1,5 +1,6 @@
 package com.padpilot
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.IntentSender
@@ -72,9 +73,12 @@ class MainActivity : ComponentActivity(), ActivityBridge {
     }
 
     // ---------------- input routing ----------------
+    // RestrictedApi on super.dispatch*: a known lint false positive with ComponentActivity
+    // (it sees androidx.core's KeyEventDispatcher overload); overriding Activity's is fine.
 
     private fun isController(device: InputDevice?) = device != null && graph.input.controllerFor(device.id) != null
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val fromController = graph.input.onKey(event)
         val locked = graph.inputLock.value
@@ -86,12 +90,14 @@ class MainActivity : ComponentActivity(), ActivityBridge {
         return super.dispatchKeyEvent(event)
     }
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         val tracked = graph.input.onMotion(event)
         if (tracked && graph.inputLock.value) return true
         return super.dispatchGenericMotionEvent(event)
     }
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         // Controller touchpads acting as a mouse arrive here when pressed.
         if (isController(event.device)) {

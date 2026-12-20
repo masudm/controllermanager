@@ -9,10 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import rikka.shizuku.Shizuku
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 enum class PrivBackend(val label: String) { ROOT("Root (su)"), SHIZUKU("Shizuku") }
 
@@ -153,14 +154,26 @@ class PrivilegedManager(private val context: Context) {
         }
     }
 
-    private suspend fun collect(p: Process): ExecResult = withContext(Dispatchers.IO) {
-        val result = withTimeoutOrNull(20_000) {
-            val out = p.inputStream.bufferedReader().readText()
-            val err = p.errorStream.bufferedReader().readText()
-            p.waitFor(5, TimeUnit.SECONDS)
-            ExecResult(p.exitValue(), out.trim(), err.trim())
+    /**
+     * Reads both streams concurrently (so neither pipe can fill up and block the process) and
+     * enforces a real timeout: blocking reads can't be cancelled, so on timeout we kill the
+     * process, which closes its pipes and ends the reads. Uses only API 1 Process methods.
+     */
+    private suspend fun collect(p: Process, timeoutMs: Long = 20_000): ExecResult = coroutineScope {
+        val out = async(Dispatchers.IO) { p.inputStream.bufferedReader().readText() }
+        val err = async(Dispatchers.IO) { p.errorStream.bufferedReader().readText() }
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var code: Int? = null
+        while (code == null && System.currentTimeMillis() < deadline) {
+            code = try { p.exitValue() } catch (_: IllegalThreadStateException) { null }
+            if (code == null) delay(50)
         }
-        result ?: run { p.destroy(); ExecResult(-1, "", "timeout") }
+        if (code == null) {
+            p.destroy()
+            out.await(); err.await()
+            return@coroutineScope ExecResult(-1, "", "timeout")
+        }
+        ExecResult(code, out.await().trim(), err.await().trim())
     }
 
     private fun suPresent(): Boolean =
