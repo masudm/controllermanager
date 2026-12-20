@@ -41,7 +41,10 @@ which buttons to press.
 
 The drawings are original vector art, made by `python3 tools/draw_controllers.py`. Edit that script and run it
 again to change them: it writes the app's images, the button positions used for highlights, and SVG copies in
-`art/controllers/`.
+`art/controllers/`. A model variant can have its own drawing, with the id `<profile id>/<variant id>`
+(for example `gamesir/t4pro`); variants without one use the controller's drawing.
+
+Pick a controller (and its model) in the guide and press "Add to favourites" to list it first in the picker.
 
 ```bash
 python3 tools/fetch_controller_images.py          # pick freely licensed photos from Wikimedia Commons
@@ -96,7 +99,7 @@ tools/                  draw_controllers.py, fetch_controller_images.py
 ### Add a controller
 1. Create a `ControllerProfile` in `controllers/profiles/`. Copy a similar one and change the name matcher, quirks and steps.
 2. Add it to `ControllerCatalog.all`.
-3. Add a `draw_*` function with the same id to `tools/draw_controllers.py` and run it.
+3. Add a `draw_*` function with the same id to `tools/draw_controllers.py` (and one per variant that looks different) and run it.
 4. Run `./gradlew testDebugUnitTest`. The tests check that scenario ids exist, variants are chosen before they're used, every path ends properly, and name matching works.
 
 ### Add a scenario

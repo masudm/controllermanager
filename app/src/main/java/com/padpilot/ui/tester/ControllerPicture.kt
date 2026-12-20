@@ -40,12 +40,13 @@ object ControllerImages {
 }
 
 @Composable
-fun ControllerPicture(profile: ControllerProfile, modifier: Modifier = Modifier) {
+fun ControllerPicture(profile: ControllerProfile, modifier: Modifier = Modifier, variantId: String? = null) {
     val context = LocalContext.current
-    val img = remember(profile.id) { ControllerImages.load(context, profile.id) }
+    // Photos are per controller, not per variant, so a variant always shows its drawing.
+    val img = remember(profile.id, variantId) { if (variantId == null) ControllerImages.load(context, profile.id) else null }
     if (img != null) {
         Image(img, contentDescription = profile.displayName, modifier = modifier.aspectRatio(ControllerDrawings.ASPECT_RATIO), contentScale = ContentScale.Fit)
     } else {
-        ControllerArt(profile, modifier)
+        ControllerArt(profile, modifier, variantId = variantId)
     }
 }

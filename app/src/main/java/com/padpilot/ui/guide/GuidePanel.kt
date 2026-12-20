@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.padpilot.controllers.ControllerCatalog
 import com.padpilot.controllers.ControllerProfile
+import com.padpilot.controllers.Variant
+import com.padpilot.favourites.Favourite
 import com.padpilot.platform.SystemCapabilities
 import com.padpilot.report.ReportBuilder
 import com.padpilot.report.ScenarioReport
@@ -123,8 +126,19 @@ private fun Header(vm: GuideViewModel) {
                 }
             }
         }
+        if (vm.page == Page.GUIDE && p != null) FavouriteToggle(p, vm.variantId)
         if (vm.page != Page.POWER_TOOLS) QuietButton("⚙ Power tools", vm::openPowerTools, color = PP.textDim)
     }
+}
+
+/** Favourites the controller, narrowed to the chosen variant once there is one. */
+@Composable
+private fun FavouriteToggle(profile: ControllerProfile, variantId: String?) {
+    val favourites = LocalBridge.current.graph.favourites
+    val saved by favourites.favourites.collectAsState()
+    val favourite = Favourite(profile, profile.variants.firstOrNull { it.id == variantId })
+    val label = if (favourite in saved) "★ Favourite" else "☆ Add to favourites"
+    QuietButton(label, { favourites.toggle(favourite) }, color = PP.highlight)
 }
 
 @Composable
@@ -149,6 +163,11 @@ private val FOCUS_RING_ROOM = 10.dp
 private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
     val graph = LocalBridge.current.graph
     val connected by graph.input.controllers.collectAsState()
+    val favourites by graph.favourites.favourites.collectAsState()
+    val favouriteProfiles = favourites.filter { it.variant == null }.map { it.profile }.toSet()
+    val others = ControllerCatalog.all.filter { it !in favouriteProfiles }
+    val firstKey = favourites.firstOrNull()?.key ?: others.first().id
+    fun connectedCount(p: ControllerProfile) = connected.count { it.profile?.id == p.id }
     Column {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (compact) 150.dp else 200.dp),
@@ -157,9 +176,17 @@ private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
             contentPadding = PaddingValues(FOCUS_RING_ROOM),
             modifier = Modifier.weight(1f),
         ) {
-            items(ControllerCatalog.all, key = { it.id }) { p ->
-                val count = connected.count { it.profile?.id == p.id }
-                ProfileCard(p, count, first = p == ControllerCatalog.all.first()) { vm.start(p) }
+            if (favourites.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("★ Favourites") }
+                items(favourites, key = { "favourite-" + it.key }) { f ->
+                    ProfileCard(f.profile, f.variant, connectedCount(f.profile), first = f.key == firstKey) {
+                        vm.start(f.profile, chosenVariantId = f.variant?.id)
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("All controllers") }
+            }
+            items(others, key = { it.id }) { p ->
+                ProfileCard(p, null, connectedCount(p), first = p.id == firstKey) { vm.start(p) }
             }
         }
         Row(Modifier.padding(top = 8.dp)) {
@@ -169,7 +196,11 @@ private fun ControllerPicker(vm: GuideViewModel, compact: Boolean) {
 }
 
 @Composable
-private fun ProfileCard(p: ControllerProfile, connectedCount: Int, first: Boolean, onClick: () -> Unit) {
+private fun SectionLabel(text: String) =
+    Text(text, color = PP.textDim, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+
+@Composable
+private fun ProfileCard(p: ControllerProfile, variant: Variant?, connectedCount: Int, first: Boolean, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = (if (first) Modifier.autoFocus() else Modifier).focusRing(RoundedCornerShape(16.dp)),
@@ -177,9 +208,9 @@ private fun ProfileCard(p: ControllerProfile, connectedCount: Int, first: Boolea
         colors = CardDefaults.cardColors(containerColor = PP.card),
     ) {
         Column(Modifier.padding(12.dp)) {
-            ControllerPicture(p, Modifier.fillMaxWidth())
+            ControllerPicture(p, Modifier.fillMaxWidth(), variantId = variant?.id)
             Text(p.displayName, fontWeight = FontWeight.SemiBold, color = PP.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(p.maker, color = PP.textDim, style = MaterialTheme.typography.labelMedium)
+            Text(variant?.label ?: p.maker, color = PP.textDim, style = MaterialTheme.typography.labelMedium)
             if (connectedCount > 0) Text("● $connectedCount connected", color = PP.good, style = MaterialTheme.typography.labelMedium)
         }
     }

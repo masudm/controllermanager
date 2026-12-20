@@ -106,7 +106,7 @@ private fun InfoStepView(step: InfoStep, profile: ControllerProfile, vm: GuideVi
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Body(step.body)
         Bullets(step.bullets)
-        if (step.highlight.isNotEmpty()) ControllerArt(profile, Modifier.widthIn(max = 320.dp), highlight = step.highlight)
+        if (step.highlight.isNotEmpty()) ControllerArt(profile, Modifier.widthIn(max = 320.dp), highlight = step.highlight, variantId = vm.variantId)
         step.link?.let { LinkWithQr(it) }
         // An info page can end a guide (e.g. "this controller has no Bluetooth").
         if (vm.stepIndex >= vm.steps.lastIndex) PrimaryButton("Done", vm::home, Modifier.autoFocus()) else PrimaryButton("Next", vm::next, Modifier.autoFocus())
@@ -147,12 +147,12 @@ private fun ComboStepView(step: ButtonComboStep, profile: ControllerProfile, vm:
     BoxWithConstraints {
         if (maxWidth > 520.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                ControllerArt(profile, Modifier.weight(0.45f), highlight = step.highlight)
+                ControllerArt(profile, Modifier.weight(0.45f), highlight = step.highlight, variantId = vm.variantId)
                 Box(Modifier.weight(0.55f)) { instructions() }
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ControllerArt(profile, Modifier.widthIn(max = 300.dp), highlight = step.highlight)
+                ControllerArt(profile, Modifier.widthIn(max = 300.dp), highlight = step.highlight, variantId = vm.variantId)
                 instructions()
             }
         }

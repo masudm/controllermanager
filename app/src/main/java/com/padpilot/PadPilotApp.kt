@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.padpilot.bluetooth.BluetoothRepository
 import com.padpilot.bluetooth.BondManager
 import com.padpilot.bluetooth.CompanionPairing
+import com.padpilot.favourites.FavouritesRepository
 import com.padpilot.input.GamepadInputTracker
 import com.padpilot.platform.AppLog
 import com.padpilot.platform.SystemCapabilities
@@ -23,6 +24,7 @@ class AppGraph(val app: Application) {
     val companion = CompanionPairing(app, caps)
     val bonds = BondManager(app, bluetooth, privileged, companion, caps)
     val input = GamepadInputTracker(app)
+    val favourites = FavouritesRepository(app)
 
     /** When true, controller input only drives the tester (not the UI). */
     val inputLock = mutableStateOf(false)

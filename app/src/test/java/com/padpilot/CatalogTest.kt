@@ -31,13 +31,21 @@ class CatalogTest {
     }
 
     @Test fun everyHighlightedControlIsOnTheDrawing() {
-        val missing = ControllerCatalog.all.flatMap { p ->
-            val anchors = ControllerDrawings.byProfileId[p.id]?.anchors ?: return@flatMap listOf("${p.id}: no drawing")
-            val highlighted = p.steps.filterIsInstance<ButtonComboStep>().flatMap { it.highlight } +
-                p.steps.filterIsInstance<InfoStep>().flatMap { it.highlight }
-            highlighted.filter { it !in anchors }.map { "${p.id}: $it" }
+        val variants = ControllerCatalog.all.flatMap { p -> listOf(p to null) + p.variants.map { p to it.id } }
+        val missing = variants.flatMap { (p, variantId) ->
+            val anchors = ControllerDrawings.forController(p.id, variantId).anchors
+            val steps = p.stepsFor(variantId)
+            val highlighted = steps.filterIsInstance<ButtonComboStep>().flatMap { it.highlight } +
+                steps.filterIsInstance<InfoStep>().flatMap { it.highlight }
+            highlighted.filter { it !in anchors }.map { "${p.id}/${variantId ?: "-"}: $it" }
         }
         assertTrue("Run tools/draw_controllers.py after adding: $missing", missing.isEmpty())
+    }
+
+    @Test fun everyVariantDrawingBelongsToAVariant() {
+        val known = ControllerCatalog.all.flatMap { p -> listOf(p.id) + p.variants.map { "${p.id}/${it.id}" } }
+        val orphans = ControllerDrawings.byId.keys - known.toSet()
+        assertTrue("Drawings with no controller or variant: $orphans", orphans.isEmpty())
     }
 
     @Test fun everyReferencedScenarioExists() {

@@ -55,7 +55,7 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
     val steps: List<GuideStep> get() = profile?.stepsFor(variantId) ?: emptyList()
     val step: GuideStep? get() = if (page == Page.GUIDE) steps.getOrNull(stepIndex) else null
 
-    fun start(p: ControllerProfile, repair: Boolean = false) {
+    fun start(p: ControllerProfile, repair: Boolean = false, chosenVariantId: String? = null) {
         AppLog.i("Guide", "start ${p.id} repair=$repair")
         profile = p; variantId = null; stepIndex = 0; repairMode = repair
         guideStartedAt = System.currentTimeMillis()
@@ -63,6 +63,8 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
         closeOverlays()
         // With model variants, the variant chooser comes first; chooseVariant() then jumps.
         if (repair && p.variants.isEmpty()) jumpToRepair()
+        // A favourite already says which variant: skip the chooser.
+        chosenVariantId?.let(::chooseVariant)
     }
 
     private fun jumpToRepair() {

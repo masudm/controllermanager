@@ -27,8 +27,13 @@ private const val RING_WIDTH_FRACTION = 0.01f
 
 /** Illustration of a controller, with pulsing rings around the [highlight]ed controls. */
 @Composable
-fun ControllerArt(profile: ControllerProfile, modifier: Modifier = Modifier, highlight: Set<Control> = emptySet()) {
-    val drawing = ControllerDrawings.byProfileId.getValue(profile.id)
+fun ControllerArt(
+    profile: ControllerProfile,
+    modifier: Modifier = Modifier,
+    highlight: Set<Control> = emptySet(),
+    variantId: String? = null,
+) {
+    val drawing = ControllerDrawings.forController(profile.id, variantId)
     Box(modifier.aspectRatio(ControllerDrawings.ASPECT_RATIO)) {
         Image(painterResource(drawing.image), contentDescription = profile.displayName, modifier = Modifier.fillMaxSize())
         if (highlight.isNotEmpty()) HighlightRings(highlight.flatMap { drawing.anchors[it].orEmpty() })
