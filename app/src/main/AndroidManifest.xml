@@ -42,20 +42,25 @@
         </intent>
     </queries>
 
+    <!-- Predictive back is off because Android 16 would stop delivering KEYCODE_BACK. The tester shows
+         that key for controllers that send it, and must tell them apart from the remote to unlock. -->
     <application
         android:name=".PadPilotApp"
         android:allowBackup="false"
         android:banner="@drawable/banner"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.PadPilot">
+        android:theme="@style/Theme.PadPilot"
+        tools:targetApi="33">
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

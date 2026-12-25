@@ -316,8 +316,8 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
     fun decide(): PairPhase = when {
         !bt.available -> PairPhase.NoBluetooth
         !bt.enabled -> PairPhase.BluetoothOff
-        graph.companion.preferred && Build.VERSION.SDK_INT >= 33 -> PairPhase.CompanionReady
         !graph.bluetooth.hasScanPermission() -> PairPhase.NeedsPermission
+        graph.companion.preferred && Build.VERSION.SDK_INT >= 33 -> PairPhase.CompanionReady
         caps.scanNeedsLocationServices && !SystemCapabilitiesLocation.enabled(graph.app) -> PairPhase.NeedsLocation
         else -> PairPhase.Searching
     }

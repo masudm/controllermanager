@@ -33,12 +33,12 @@ val appVersionName = releaseVersion ?: unreleasedVersionName
 
 android {
     namespace = "com.padpilot"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.padpilot"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
         buildConfigField("String", "REPORT_URL", "\"$reportUrl\"")

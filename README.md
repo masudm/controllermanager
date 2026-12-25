@@ -13,8 +13,8 @@ Connected controllers appear as live testers: buttons, sticks, triggers, rumble,
 
 ## Build & install
 
-Requirements: Android Studio (Ladybug or newer) or the Android SDK command-line tools, JDK 17+,
-and SDK platform 35.
+Requirements: Android Studio (Meerkat 2024.3.1 Patch 1 or newer) or the Android SDK command-line tools, JDK 17+,
+and SDK platform 36.
 
 ```bash
 ./gradlew assembleDebug          # APK at app/build/outputs/apk/debug/app-debug.apk

@@ -4,13 +4,16 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.IntentSender
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,6 +45,8 @@ class MainActivity : ComponentActivity(), ActivityBridge {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val systemBars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(systemBars, systemBars)
         super.onCreate(savedInstanceState)
         setContent {
             CompositionLocalProvider(LocalBridge provides this) {
