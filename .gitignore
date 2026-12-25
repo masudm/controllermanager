@@ -6,3 +6,6 @@ local.properties
 captures/
 .kotlin/
 __pycache__/
+*.jks
+*.keystore
+*.p12

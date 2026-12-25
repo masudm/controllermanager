@@ -9,6 +9,28 @@ plugins {
 val reportUrl: String = (project.findProperty("reportUrl") as String?)
     ?: "https://github.com/masudm/controllermanager/issues/new"
 
+val unreleasedVersionCode = 1
+val unreleasedVersionName = "0.1.0-prototype"
+val majorVersionMultiplier = 10_000
+val minorVersionMultiplier = 100
+val releaseVersionPattern = Regex("""(0|[1-9]\d?)\.(0|[1-9]\d?)\.(0|[1-9]\d?)""")
+
+fun versionCodeFor(version: String): Int {
+    val match = requireNotNull(releaseVersionPattern.matchEntire(version)) {
+        "releaseVersion must be MAJOR.MINOR.PATCH, each 0-99 without leading zeros, but was '$version'."
+    }
+    val (major, minor, patch) = match.destructured
+    val versionCode = major.toInt() * majorVersionMultiplier +
+        minor.toInt() * minorVersionMultiplier +
+        patch.toInt()
+    require(versionCode > 0) { "releaseVersion must be greater than 0.0.0." }
+    return versionCode
+}
+
+val releaseVersion: String? = providers.gradleProperty("releaseVersion").orNull
+val appVersionCode = releaseVersion?.let(::versionCodeFor) ?: unreleasedVersionCode
+val appVersionName = releaseVersion ?: unreleasedVersionName
+
 android {
     namespace = "com.padpilot"
     compileSdk = 35
@@ -17,8 +39,8 @@ android {
         applicationId = "com.padpilot"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-prototype"
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField("String", "REPORT_URL", "\"$reportUrl\"")
     }
 

@@ -33,6 +33,56 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The app shows up in the Android TV launcher (it declares a leanback banner) and also works on phones and tablets.
 
+## Releasing
+
+### One-time key setup
+
+Create the signing key in PowerShell and keep it outside the repository:
+
+```powershell
+keytool -genkeypair -v -storetype PKCS12 -keystore "$HOME\padpilot-release.p12" -alias padpilot -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Back up the key file and its password offline. If you lose either one, installed apps can't be updated.
+
+Then store both as secrets on the `release` environment. The second command prompts for the password.
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\padpilot-release.p12")) | gh secret set RELEASE_KEYSTORE_BASE64 --env release
+gh secret set RELEASE_KEYSTORE_PASSWORD --env release
+```
+
+### APK release
+
+From `main`, create and push a tag, then approve the run under Actions.
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+Tags are `vMAJOR.MINOR.PATCH`, where each number is 0-99. A tag must point to a commit on `main`.
+
+### Google Play bundle
+
+Build the AAB locally from the same tag, then sign it. `jarsigner` prompts for the password.
+
+```powershell
+git switch --detach v1.2.3
+./gradlew bundleRelease -PreleaseVersion=1.2.3
+jarsigner -keystore "$HOME\padpilot-release.p12" app\build\outputs\bundle\release\app-release.aab padpilot
+```
+
+When you first set up the app in Play Console, choose to use your own app signing key and supply this same
+one. Otherwise Google generates another key, and people can't switch between the GitHub and Play versions
+without uninstalling.
+
+### Verifying a download
+
+```bash
+gh attestation verify padpilot-v1.2.3.apk --repo masudm/controllermanager
+```
+
 ## Controller photos
 
 The picker shows a photo for a controller if `app/src/main/assets/controllers/<profile id>.jpg|png|webp`
