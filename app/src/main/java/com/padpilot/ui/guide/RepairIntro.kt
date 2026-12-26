@@ -28,7 +28,7 @@ fun RepairIntro(request: RepairRequest, vm: GuideViewModel) {
     val controllers by graph.input.controllers.collectAsState()
     val bt by graph.bluetooth.state.collectAsState()
     val connectedNow = controllers.any { controller ->
-        matchingPairings(bt.bonded, controller.bluetoothAddress, controller.name).any { it.address in request.addresses }
+        matchingPairings(bt.bonded, controller.name).any { it.address in request.addresses }
     }
     val reconnectFirst = !request.wasConnected && !request.profile.has(Quirk.FORGET_BEFORE_EVERY_PAIR)
     var showReconnect by remember(request) { mutableStateOf(reconnectFirst) }

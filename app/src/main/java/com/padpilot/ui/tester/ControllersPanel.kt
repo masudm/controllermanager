@@ -154,8 +154,9 @@ private fun ControllerRow(c: ConnectedController, compact: Boolean, vm: GuideVie
     var expanded by remember { mutableStateOf(false) }
     val spec = (c.profile ?: ControllerCatalog.get("generic")!!).art
     val bt by graph.bluetooth.state.collectAsState()
-    val pairings = matchingPairings(bt.bonded, c.bluetoothAddress, c.name)
-    val address = c.bluetoothAddress ?: pairings.firstOrNull()?.address
+    val pairings = matchingPairings(bt.bonded, c.name)
+    // Unknown when several match: "Forget" could otherwise remove the wrong controller.
+    val address = pairings.singleOrNull()?.address
 
     Card(colors = CardDefaults.cardColors(containerColor = PP.card), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -263,7 +264,7 @@ private fun RumbleHoldTest(c: ConnectedController) {
 }
 
 private suspend fun findRawNode(c: ConnectedController, graph: com.padpilot.AppGraph): String? =
-    PlayStationRawHid.findNode(graph.privileged, c.vendorId, c.productId, c.bluetoothAddress)
+    PlayStationRawHid.findNode(graph.privileged, c.vendorId, c.productId)
 
 private suspend fun rawRumble(c: ConnectedController, graph: com.padpilot.AppGraph): Boolean {
     val node = findRawNode(c, graph) ?: return false

@@ -79,14 +79,13 @@ object PlayStationRawHid {
 
     fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
-    /** Finds the hidraw node for a controller. Prefers a node whose HID_UNIQ matches its MAC. */
-    suspend fun findNode(priv: PrivilegedManager, vendorId: Int, productId: Int, mac: String?): String? {
+    /** Finds the first hidraw node for this controller type; same-type controllers can't be told apart. */
+    suspend fun findNode(priv: PrivilegedManager, vendorId: Int, productId: Int): String? {
         val out = priv.helper("hidraw-list").out
         val wanted = "%08X:%08X".format(vendorId, productId)
-        val rows = out.lines().filter { it.startsWith("OK ") }.map { it.removePrefix("OK ").split('\t') }
+        return out.lines().filter { it.startsWith("OK ") }.map { it.removePrefix("OK ").split('\t') }
             .filter { it.size >= 2 && it[1].uppercase().endsWith(wanted) }
-        return (rows.firstOrNull { mac != null && it.getOrNull(3)?.equals(mac, ignoreCase = true) == true } ?: rows.firstOrNull())
-            ?.get(0)
+            .firstOrNull()?.get(0)
     }
 
     suspend fun send(priv: PrivilegedManager, node: String, report: ByteArray): Boolean =

@@ -201,9 +201,8 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
 
     suspend fun forgetUnused(log: (Attempt) -> Unit): String {
         val connectedNames = graph.input.controllers.value.map { it.name }.toSet()
-        val connectedAddrs = graph.input.controllers.value.mapNotNull { it.bluetoothAddress?.uppercase() }.toSet()
         val unused = graph.bluetooth.bondedControllers().filter {
-            it.connected != true && it.name !in connectedNames && it.address.uppercase() !in connectedAddrs
+            it.connected != true && it.name !in connectedNames
         }
         if (unused.isEmpty()) return "No unused controllers to forget."
         var done = 0

@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.padpilot.bluetooth.HiddenBluetooth
 import com.padpilot.controllers.ControllerCatalog
 import com.padpilot.controllers.ControllerProfile
 import com.padpilot.platform.AppLog
@@ -74,7 +73,6 @@ data class ConnectedController(
     val number: Int,
     val profile: ControllerProfile?,
     val siblingIds: Set<Int>,
-    val bluetoothAddress: String?,
     val axisMap: AxisMap,
     val live: LiveInput,
 ) {
@@ -141,7 +139,6 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
                 number = index + 1,
                 profile = ControllerCatalog.identify(d.name, d.vendorId, d.productId),
                 siblingIds = siblings,
-                bluetoothAddress = HiddenBluetooth.inputDeviceAddress(d),
                 axisMap = axisMapFor(d),
                 live = lives.getOrPut(d.descriptor) { LiveInput() },
             )
@@ -173,7 +170,7 @@ class GamepadInputTracker(private val context: Context) : InputManager.InputDevi
         demo = ConnectedController(
             deviceId = -1, descriptor = "demo", name = "DualSense Wireless Controller (demo)",
             vendorId = 0x054C, productId = 0x0CE6, number = 1,
-            profile = ControllerCatalog.get("dualsense"), siblingIds = emptySet(), bluetoothAddress = null,
+            profile = ControllerCatalog.get("dualsense"), siblingIds = emptySet(),
             axisMap = AxisMap(MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER),
             live = live,
         )

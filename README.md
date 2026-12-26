@@ -165,9 +165,9 @@ and adds a "next time" reminder. `REMEMBERS_ONE_HOST` and `WAKES_CONSOLE` add co
 
 | Task | Tried in order |
 |---|---|
-| Forget a controller | Companion Device API `removeBond(associationId)` (Android 16+, if PadPilot paired it) → hidden `BluetoothDevice.removeBond()` (expected to work up to Android 12L, so on SHIELD) → root helper → Shizuku helper → open Bluetooth settings and watch for the unpair |
+| Forget a controller | Companion Device API `removeBond(associationId)` (Android 16+, if PadPilot paired it) → hidden `BluetoothDevice.removeBond()` (works on SHIELD with Android 11) → root helper → Shizuku helper → open Bluetooth settings and watch for the unpair |
 | Pair | Companion Device chooser (Android 16+) or in-app discovery + `createBond()` → Android TV "Add accessory" screen → Bluetooth settings. Success is detected from real input, whatever path was used |
-| Connect after pairing | wait for Android → hidden HID-host `connect()` → a card that opens Android's pairing screen |
+| Connect after pairing | wait for Android → hidden HID-host `connect()` (Android 8 and older) → a card that opens Android's pairing screen |
 | Restart Bluetooth | `disable()/enable()` (≤ Android 12) → `cmd bluetooth_manager` via root/Shizuku → manual |
 | Rumble | `InputDevice.vibratorManager` (12+) / `vibrator` (older) → raw HID report (root, PlayStation) |
 | Lights / battery / motion | Android 12+ `InputDevice` APIs → raw HID light bar (root, PlayStation) |
@@ -178,10 +178,7 @@ enable root or Shizuku. Nothing privileged runs unless you turn it on there.
 
 ## Things to verify on real hardware first
 
-1. Whether hidden `removeBond()` works on SHIELD Experience 9.x. This decides fully automatic Stadia re-pairing without root.
-2. Whether controllers auto-connect after an app-initiated `createBond()`, or need the HID-host nudge.
-3. Whether the Android TV `CONNECT_INPUT` pairing screen resolves on SHIELD.
-4. How the touchpad events of DualSense/DS4 arrive on Android 11 (pointer capture vs. mouse).
-5. Whether the root helper (`app_process` + `PrivilegedMain`) can get a `BluetoothAdapter` without a Context on Android 12+.
+1. How the touchpad events of DualSense/DS4 arrive on Android 11 (pointer capture vs. mouse).
+2. Whether the root helper (`app_process` + `PrivilegedMain`) can get a `BluetoothAdapter` without a Context on Android 12+.
 
 Reports from the in-app button include the method log, which shows which fallback was used.

@@ -10,7 +10,7 @@ Connect game controllers to your TV, with simple steps and pictures.
 
 ## Full description (max 4000)
 
-Controller won't connect to your TV? PadPilot shows you what to press, one step at a time.
+Controller won't connect to your Android TV? PadPilot shows you what to press, one step at a time.
 
 Pick your controller. Follow the pictures. PadPilot searches, pairs and checks that the buttons work.
 
@@ -68,4 +68,4 @@ First release. Step-by-step pairing guides, a Fix button for controllers that st
 - Category: Tools. Free. Contains ads: no. App access: everything is available without signing in.
 - Privacy policy: https://github.com/masudm/controllermanager/blob/main/PRIVACY.md
 - Data safety: no data collected, no data shared.
-- Release on Android TV: add the Android TV form factor under Advanced settings.
+- Release on Android TV: go to Test and release > Advanced settings > Form factors, add Android TV, upload the TV banner and screenshots, then opt in under Manage. Leave the dedicated release track off: one bundle serves phones and TVs.

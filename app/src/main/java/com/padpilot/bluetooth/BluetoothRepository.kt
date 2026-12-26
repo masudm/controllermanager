@@ -49,19 +49,18 @@ data class BondedDevice(
 }
 
 /**
- * The pairings that belong to one input device. Android 11 and older don't expose an input
+ * The pairings that belong to one input device. Android doesn't let apps read an input
  * device's Bluetooth address, so several same-name controllers can be indistinguishable and
  * more than one result is possible.
  */
-fun matchingPairings(bonded: List<BondedDevice>, address: String?, name: String): List<BondedDevice> {
-    if (address != null) return bonded.filter { it.address.equals(address, ignoreCase = true) }
+fun matchingPairings(bonded: List<BondedDevice>, name: String): List<BondedDevice> {
     val sameName = bonded.filter { it.name == name }
     return sameName.filter { it.connected == true }.ifEmpty { sameName }
 }
 
 /** Addresses of the pairings that [controllers] are using right now. */
 fun addressesInUse(bonded: List<BondedDevice>, controllers: List<ConnectedController>): Set<String> =
-    controllers.flatMap { matchingPairings(bonded, it.bluetoothAddress, it.name) }.map { it.address }.toSet()
+    controllers.flatMap { matchingPairings(bonded, it.name) }.map { it.address }.toSet()
 
 data class BondEvent(val address: String, val name: String?, val state: Int, val previous: Int)
 
