@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.padpilot.bluetooth.BluetoothRepository
 import com.padpilot.bluetooth.Outcome
+import com.padpilot.bluetooth.addressesInUse
+import com.padpilot.bluetooth.matchingPairings
 import com.padpilot.controllers.ControllerCatalog
 import com.padpilot.controllers.ControllerFeature
 import com.padpilot.features.Battery
@@ -55,6 +57,7 @@ import com.padpilot.features.Support
 import com.padpilot.input.ConnectedController
 import com.padpilot.ui.LocalBridge
 import com.padpilot.ui.guide.GuideViewModel
+import com.padpilot.ui.guide.RepairRequest
 import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.SecondaryButton
@@ -85,11 +88,8 @@ fun ControllersPanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = 
         }
     }
 
-    val connectedNames = controllers.map { it.name }.toSet()
-    val connectedAddrs = controllers.mapNotNull { it.bluetoothAddress?.uppercase() }.toSet()
-    val idle = bt.bonded.filter {
-        (it.isGamepadClass || it.profileId != null) && it.name !in connectedNames && it.address.uppercase() !in connectedAddrs
-    }
+    val addressesInUse = addressesInUse(bt.bonded, controllers)
+    val idle = bt.bonded.filter { (it.isGamepadClass || it.profileId != null) && it.address !in addressesInUse }
 
     Column(modifier.background(PP.bg).padding(if (compact) 10.dp else 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,7 +129,9 @@ fun ControllersPanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(d.label, color = PP.text, modifier = Modifier.weight(1f))
                         SecondaryButton("Fix", {
-                            vm.start(ControllerCatalog.get(d.profileId ?: "generic") ?: ControllerCatalog.get("generic")!!, repair = true)
+                            val profile = ControllerCatalog.get(d.profileId ?: "generic") ?: ControllerCatalog.get("generic")!!
+                            val variantId = profile.variantFor(d.label)?.id
+                            vm.askRepair(RepairRequest(profile, d.label, setOf(d.address), wasConnected = false, variantId))
                         })
                     }
                 }
@@ -152,7 +154,8 @@ private fun ControllerRow(c: ConnectedController, compact: Boolean, vm: GuideVie
     var expanded by remember { mutableStateOf(false) }
     val spec = (c.profile ?: ControllerCatalog.get("generic")!!).art
     val bt by graph.bluetooth.state.collectAsState()
-    val address = c.bluetoothAddress ?: bt.bonded.firstOrNull { it.name == c.name }?.address
+    val pairings = matchingPairings(bt.bonded, c.bluetoothAddress, c.name)
+    val address = c.bluetoothAddress ?: pairings.firstOrNull()?.address
 
     Card(colors = CardDefaults.cardColors(containerColor = PP.card), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -168,7 +171,12 @@ private fun ControllerRow(c: ConnectedController, compact: Boolean, vm: GuideVie
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.weight(1f)) { RumbleHoldTest(c) }
                 SmallAction(if (expanded) "Less" else "Tests") { expanded = !expanded }
-                c.profile?.let { p -> SmallAction("Re-pair") { vm.start(p, repair = true) } }
+                c.profile?.let { p ->
+                    SmallAction("Re-pair") {
+                        val addresses = pairings.map { it.address }.toSet()
+                        vm.askRepair(RepairRequest(p, c.name, addresses, wasConnected = true, p.variantFor(c.name)?.id))
+                    }
+                }
                 if (address != null) SmallAction("Forget") {
                     scope.launch {
                         val o = graph.bonds.forget(address, c.name)

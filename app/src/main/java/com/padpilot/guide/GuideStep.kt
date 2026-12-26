@@ -43,13 +43,15 @@ data class ButtonComboStep(
     val highlight: Set<Control>,
     val holdSeconds: Int,
     val expect: String,
-    val startFrom: String? = null,
-    val body: String = "",
-    /** Buttons that force pairing mode when the controller is stuck reconnecting to an old pairing. */
-    val forcePairingButtons: List<String> = buttons,
+    /** What to do before holding the buttons, one short action each. */
+    val before: List<String> = emptyList(),
+    val tips: List<String> = emptyList(),
     override val troubleshooting: List<String> = emptyList(),
     override val onlyForVariants: Set<String> = emptySet(),
 ) : GuideStep
+
+/** Earlier combos pick the controller's mode; the last one starts pairing. */
+fun pairingCombo(steps: List<GuideStep>): ButtonComboStep? = steps.filterIsInstance<ButtonComboStep>().lastOrNull()
 
 /** Pick a model / mode variant; later steps can be limited to a variant. */
 data class ChooseVariantStep(

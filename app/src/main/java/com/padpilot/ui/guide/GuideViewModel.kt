@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.padpilot.AppGraph
 import com.padpilot.bluetooth.Attempt
+import com.padpilot.bluetooth.FoundDevice
 import com.padpilot.bluetooth.Outcome
 import com.padpilot.controllers.ControllerCatalog
 import com.padpilot.controllers.ControllerProfile
@@ -22,6 +23,15 @@ import com.padpilot.scenarios.ScenarioContext
 import kotlinx.coroutines.launch
 
 enum class Page { PICKER, GUIDE, POWER_TOOLS }
+
+/** Empty [addresses] = pairing unknown, so the forget step falls back to every pairing of this controller type. */
+data class RepairRequest(
+    val profile: ControllerProfile,
+    val label: String,
+    val addresses: Set<String>,
+    val wasConnected: Boolean,
+    val variantId: String?,
+)
 
 /**
  * Guide navigation and fix actions. Step *behaviour* lives in the step composables
@@ -39,11 +49,20 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
     /** Started from "Fix"/"Forget and pair again": forget steps always run. */
     var repairMode by mutableStateOf(false)
         private set
+    /** Set while the screen explaining a repair is showing: an overlay, so cancelling returns to where the user was. */
+    var repairRequest by mutableStateOf<RepairRequest?>(null)
+        private set
+    /** What the running repair may forget. */
+    var repairTarget by mutableStateOf<RepairRequest?>(null)
+        private set
     /** Bumped to make the pair step restart its search. */
     var scanNonce by mutableIntStateOf(0)
         private set
-    var guideStartedAt by mutableStateOf(0L)
+    /** Controllers that were connected before this guide began, so the user wants to add another one. */
+    var connectedAtStart by mutableStateOf<Set<String>>(emptySet())
         private set
+    /** The device this guide is pairing, so "Forget it and pair again" leaves other controllers of the same type alone. */
+    var deviceBeingPaired by mutableStateOf<FoundDevice?>(null)
 
     var troubleshootOpen by mutableStateOf(false)
     var expandedScenario by mutableStateOf<String?>(null)
@@ -55,10 +74,12 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
     val steps: List<GuideStep> get() = profile?.stepsFor(variantId) ?: emptyList()
     val step: GuideStep? get() = if (page == Page.GUIDE) steps.getOrNull(stepIndex) else null
 
-    fun start(p: ControllerProfile, repair: Boolean = false, chosenVariantId: String? = null) {
+    fun start(p: ControllerProfile, repair: Boolean = false, chosenVariantId: String? = null, target: RepairRequest? = null) {
         AppLog.i("Guide", "start ${p.id} repair=$repair")
         profile = p; variantId = null; stepIndex = 0; repairMode = repair
-        guideStartedAt = System.currentTimeMillis()
+        repairTarget = target
+        connectedAtStart = graph.input.controllers.value.map { it.descriptor }.toSet()
+        deviceBeingPaired = null
         page = Page.GUIDE
         closeOverlays()
         // With model variants, the variant chooser comes first; chooseVariant() then jumps.
@@ -66,6 +87,24 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
         // A favourite already says which variant: skip the chooser.
         chosenVariantId?.let(::chooseVariant)
     }
+
+    fun askRepair(request: RepairRequest) { closeOverlays(); repairRequest = request }
+
+    fun cancelRepair() { repairRequest = null }
+
+    fun confirmRepair() {
+        val request = repairRequest ?: return
+        start(request.profile, repair = true, chosenVariantId = request.variantId, target = request)
+    }
+
+    /** Removes the half-made pairing with one device and shows the pairing buttons again. */
+    fun pairAgain(label: String, address: String) {
+        val current = profile ?: return
+        start(current, repair = true, chosenVariantId = variantId, target = pairingTarget(current, label, address))
+    }
+
+    private fun pairingTarget(current: ControllerProfile, label: String, address: String) =
+        RepairRequest(current, label, setOf(address), wasConnected = false, variantId)
 
     private fun jumpToRepair() {
         if (!jumpTo<ForgetOldPairingStep>() && !jumpTo<PairStep>()) next()
@@ -86,6 +125,7 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
     /** Returns false when there is nothing to go back to (let the system handle Back). */
     fun back(): Boolean {
         when {
+            repairRequest != null -> cancelRepair()
             reportOpen -> reportOpen = false
             troubleshootOpen -> troubleshootOpen = false
             page == Page.POWER_TOOLS -> page = if (profile != null) Page.GUIDE else Page.PICKER
@@ -98,17 +138,19 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
 
     fun home() {
         page = Page.PICKER; profile = null; variantId = null; stepIndex = 0; repairMode = false
+        repairTarget = null
         closeOverlays()
     }
 
     fun openPowerTools() { closeOverlays(); page = Page.POWER_TOOLS }
 
     fun openTroubleshoot(scenarioId: String? = null) {
+        repairRequest = null
         expandedScenario = scenarioId
         troubleshootOpen = true
     }
 
-    private fun closeOverlays() { troubleshootOpen = false; reportOpen = false; expandedScenario = null }
+    private fun closeOverlays() { troubleshootOpen = false; reportOpen = false; expandedScenario = null; repairRequest = null }
 
     private inline fun <reified T : GuideStep> jumpTo(): Boolean {
         val i = steps.indexOfFirst { it is T }
@@ -131,8 +173,10 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
         when (action) {
             FixAction.FORGET_AND_REPAIR -> {
                 val p = profile ?: ControllerCatalog.get("generic")!!
-                start(p, repair = true)
-                if (p.variants.isNotEmpty()) status = "Pick your model, then PadPilot will forget and re-pair it."
+                val knownVariant = variantId
+                val target = repairTarget ?: deviceBeingPaired?.let { pairingTarget(p, it.label, it.address) }
+                start(p, repair = true, chosenVariantId = knownVariant, target = target)
+                if (knownVariant == null && p.variants.isNotEmpty()) status = "Pick your model, then PadPilot will forget and re-pair it."
             }
             FixAction.RESTART_SCAN -> {
                 closeOverlays()
@@ -140,7 +184,7 @@ class GuideViewModel(val graph: AppGraph) : ViewModel() {
                 scanNonce++
             }
             FixAction.OPEN_TV_PAIRING -> if (!SystemScreens.openPairingFallback(ctx)) status = "No system pairing screen on this device."
-            FixAction.OPEN_BLUETOOTH_SETTINGS -> SystemScreens.tryStart(ctx, SystemScreens.bluetoothSettings())
+            FixAction.OPEN_BLUETOOTH_SETTINGS -> SystemScreens.openBluetoothSettings(ctx)
             FixAction.OPEN_LOCATION_SETTINGS -> SystemScreens.tryStart(ctx, SystemScreens.locationSettings())
             FixAction.GRANT_PERMISSIONS -> requestPermissions()
             FixAction.OPEN_POWER_TOOLS -> openPowerTools()

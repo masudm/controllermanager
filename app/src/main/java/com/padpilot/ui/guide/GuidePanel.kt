@@ -64,23 +64,20 @@ import com.padpilot.ui.theme.focusRing
 /** The guide area: picker → steps, with troubleshooting and report overlays. */
 @Composable
 fun GuidePanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = Modifier) {
-    BackHandler(enabled = vm.page != Page.PICKER || vm.troubleshootOpen || vm.reportOpen) { vm.back() }
+    BackHandler(enabled = vm.page != Page.PICKER || vm.troubleshootOpen || vm.reportOpen || vm.repairRequest != null) { vm.back() }
     Column(modifier.background(PP.panel).padding(if (compact) 12.dp else 24.dp)) {
         Header(vm)
         Spacer(Modifier.height(12.dp))
+        val request = vm.repairRequest
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
+                request != null -> key(request) { RepairIntro(request, vm) }
                 vm.reportOpen -> ReportPanel(vm)
                 vm.troubleshootOpen -> TroubleshootPanel(vm)
                 vm.page == Page.POWER_TOOLS -> PowerToolsScreen(vm)
                 vm.page == Page.PICKER -> ControllerPicker(vm, compact)
                 else -> vm.step?.let { step ->
-                    key(step.id, vm.scanNonce) {
-                    Column(Modifier.fillMaxSize().remoteVerticalScroll()) {
-                        StepContent(step, vm)
-                        Spacer(Modifier.height(24.dp))
-                    }
-                    }
+                    key(step.id, vm.scanNonce) { StepContent(step, vm) }
                 }
             }
         }
@@ -93,16 +90,17 @@ fun GuidePanel(vm: GuideViewModel, compact: Boolean, modifier: Modifier = Modifi
                 if (!vm.busy) QuietButton("Dismiss", { vm.status = null }, color = PP.textDim)
             }
         }
-        if (vm.page == Page.GUIDE && !vm.troubleshootOpen && !vm.reportOpen) Footer(vm)
     }
 }
 
 @Composable
 private fun Header(vm: GuideViewModel) {
     val p = vm.profile
+    val request = vm.repairRequest
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             when {
+                request != null -> Title(if (request.wasConnected) "Re-pair ${request.label}" else "Fix ${request.label}")
                 vm.page == Page.POWER_TOOLS -> Title("Power tools")
                 p == null -> {
                     Title("Connect a controller")
@@ -126,7 +124,7 @@ private fun Header(vm: GuideViewModel) {
                 }
             }
         }
-        if (vm.page == Page.GUIDE && p != null) FavouriteToggle(p, vm.variantId)
+        if (vm.page == Page.GUIDE && p != null && request == null) FavouriteToggle(p, vm.variantId)
         if (vm.page != Page.POWER_TOOLS) QuietButton("⚙ Power tools", vm::openPowerTools, color = PP.textDim)
     }
 }
@@ -143,16 +141,6 @@ private fun FavouriteToggle(profile: ControllerProfile, variantId: String?) {
 
 @Composable
 private fun Title(t: String) = Text(t, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = PP.text)
-
-@Composable
-private fun Footer(vm: GuideViewModel) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton("◀ Back", { vm.back() })
-        Spacer(Modifier.weight(1f))
-        // Shown on every page, as requested.
-        SecondaryButton("This isn't happening", { vm.openTroubleshoot() })
-    }
-}
 
 // ---------------------------------------------------------------- picker
 

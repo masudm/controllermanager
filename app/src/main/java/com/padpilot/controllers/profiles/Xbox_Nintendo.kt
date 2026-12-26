@@ -7,6 +7,7 @@ import com.padpilot.controllers.ControllerProfile
 import com.padpilot.controllers.FaceLabels
 import com.padpilot.controllers.HardwareId
 import com.padpilot.controllers.Quirk
+import com.padpilot.controllers.SwitchOn
 import com.padpilot.controllers.Transport
 import com.padpilot.controllers.Variant
 import com.padpilot.controllers.names
@@ -18,6 +19,7 @@ import com.padpilot.guide.QuestionStep
 
 val XboxWireless = ControllerProfile(
     id = "xbox",
+    switchOn = SwitchOn(listOf("Xbox"), setOf(Control.HOME)),
     displayName = "Xbox Wireless Controller",
     maker = "Microsoft",
     art = ArtSpec(faceLabels = FaceLabels.XBOX),
@@ -35,15 +37,15 @@ val XboxWireless = ControllerProfile(
         Variant("original", "Original Xbox One controller", "2013–2016. Has no Bluetooth"),
     ),
     steps = listOf(
-        ChooseVariantStep("which", "Which Xbox controller?", "The steps are the same for most. The first Xbox One controllers have no Bluetooth."),
+        ChooseVariantStep("which", "Which Xbox controller?", "Pick the one that looks like yours."),
         InfoStep(
             id = "no-bt",
             title = "This controller has no Bluetooth",
-            body = "The original Xbox One controller only talks to Xbox consoles and Microsoft's wireless adapter, which Android doesn't support.",
+            body = "This controller can't connect without a cable.",
             bullets = listOf(
-                "Bluetooth models: the plastic around the Xbox button is part of the front face.",
-                "Non-Bluetooth models: that plastic is part of the top section with the bumpers.",
-                "You can still plug it in with a USB cable. Android supports wired Xbox controllers.",
+                "Plug it in with a USB cable. That works on Android.",
+                "Not sure it's this one? On Bluetooth models, the plastic around the Xbox button is part of the front.",
+                "On models without Bluetooth, that plastic is part of the top edge.",
             ),
             onlyForVariants = setOf("original"),
             troubleshooting = listOf("xbox-no-bluetooth", "wired-alternative"),
@@ -52,23 +54,24 @@ val XboxWireless = ControllerProfile(
             id = "firmware",
             title = "Firmware",
             question = "Has this controller been updated in the last couple of years?",
-            detail = "Older firmware can't pair over Bluetooth Low Energy and may map the Xbox button wrong. You need a Windows PC (Xbox Accessories app) or an Xbox console to update it.",
+            detail = "Old software on the controller can stop it pairing. Updating needs a Windows PC or an Xbox.",
             yesLabel = "Yes / not sure, continue",
             noLabel = "No, how do I update?",
             noScenario = "firmware",
             onlyForVariants = setOf("series", "one-s", "elite2"),
         ),
-        CommonSteps.charge(" If an Xbox console is nearby, turn it off so the controller doesn't wake it.")
+        CommonSteps.charge("Turn off any Xbox nearby.")
             .copy(onlyForVariants = setOf("series", "one-s", "elite2")),
         CommonSteps.forgetOld().copy(onlyForVariants = setOf("series", "one-s", "elite2")),
         ButtonComboStep(
             id = "pair-mode",
             title = "Put it in pairing mode",
-            buttons = listOf("Xbox (press once)", "then hold Pair"),
+            buttons = listOf("Pair"),
             highlight = setOf(Control.HOME, Control.PAIR),
             holdSeconds = 3,
-            expect = "The Xbox button flashes quickly.",
-            body = "Turn the controller on with the Xbox button. Then hold the small Pair button on the top edge, next to the USB port.",
+            expect = "the Xbox button flashes quickly.",
+            before = listOf("Press the Xbox button to turn it on."),
+            tips = listOf("Pair is the small button on the top edge, next to the USB port."),
             onlyForVariants = setOf("series", "one-s", "elite2"),
             troubleshooting = listOf("not-found", "ble-hidden", "wakes-console", "firmware", "xbox-no-bluetooth"),
         ),
@@ -91,6 +94,7 @@ val XboxWireless = ControllerProfile(
 
 val SwitchPro = ControllerProfile(
     id = "switch-pro",
+    switchOn = SwitchOn(listOf("Home"), setOf(Control.HOME), tips = listOf(CommonSteps.PAIRING_LOST_TIP)),
     displayName = "Nintendo Switch Pro Controller",
     maker = "Nintendo",
     art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
@@ -100,7 +104,7 @@ val SwitchPro = ControllerProfile(
     quirks = setOf(Quirk.REMEMBERS_ONE_HOST, Quirk.WAKES_CONSOLE),
     variants = emptyList(),
     steps = listOf(
-        CommonSteps.charge(" Put your Switch to sleep or turn it off. Pressing Home can wake it."),
+        CommonSteps.charge("Turn off your Switch, or put it to sleep."),
         CommonSteps.forgetOld(),
         ButtonComboStep(
             id = "pair-mode",
@@ -108,8 +112,8 @@ val SwitchPro = ControllerProfile(
             buttons = listOf("Sync"),
             highlight = setOf(Control.PAIR),
             holdSeconds = 2,
-            expect = "The four player lights run back and forth.",
-            body = "The sync button is the small round button on the top edge, next to the USB-C port.",
+            expect = "the four lights run back and forth.",
+            tips = listOf("Sync is the small round button on the top edge, next to the USB port."),
             troubleshooting = listOf("not-found", "wakes-console"),
         ),
         CommonSteps.pair(),
@@ -130,6 +134,11 @@ val SwitchPro = ControllerProfile(
 
 val JoyCon = ControllerProfile(
     id = "joycon",
+    switchOn = SwitchOn(
+        buttons = listOf("Any button"),
+        before = listOf("Take it off the console or grip."),
+        tips = listOf(CommonSteps.PAIRING_LOST_TIP),
+    ),
     displayName = "Nintendo Joy-Con (single)",
     maker = "Nintendo",
     art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
@@ -145,7 +154,12 @@ val JoyCon = ControllerProfile(
         InfoStep(
             id = "joycon-intro",
             title = "Each Joy-Con is its own controller",
-            body = "Android pairs each Joy-Con separately and can't combine two into one controller. Run this guide once per Joy-Con.",
+            body = "",
+            bullets = listOf(
+                "Each Joy-Con pairs on its own.",
+                "Android can't join two into one controller.",
+                "Do this guide once for each Joy-Con.",
+            ),
             troubleshooting = listOf("joycon-halves", "switch2-unsupported"),
         ),
         CommonSteps.forgetOld(),
@@ -155,8 +169,9 @@ val JoyCon = ControllerProfile(
             buttons = listOf("Sync"),
             highlight = setOf(Control.PAIR),
             holdSeconds = 2,
-            expect = "The green lights on the rail run back and forth.",
-            body = "Slide the Joy-Con off the console or grip. The sync button is the tiny round button on the rail between SL and SR.",
+            expect = "the green lights run back and forth.",
+            before = listOf("Slide the Joy-Con off the console or grip."),
+            tips = listOf("Sync is the tiny round button on the rail, between SL and SR."),
             troubleshooting = listOf("not-found"),
         ),
         CommonSteps.pair(),
@@ -170,6 +185,7 @@ val JoyCon = ControllerProfile(
 
 val Switch2 = ControllerProfile(
     id = "switch2",
+    switchOn = SwitchOn(listOf("Any button")),
     displayName = "Switch 2 Pro / Joy-Con 2",
     maker = "Nintendo",
     art = ArtSpec(faceLabels = FaceLabels.NINTENDO),
@@ -182,10 +198,10 @@ val Switch2 = ControllerProfile(
         InfoStep(
             id = "unsupported",
             title = "Not supported by Android yet",
-            body = "Switch 2 controllers use Nintendo's own Bluetooth Low Energy protocol instead of standard Bluetooth gamepad mode. Android can't pair them from its Bluetooth settings.",
+            body = "Android can't connect to Switch 2 controllers yet.",
             bullets = listOf(
-                "Some third-party phone apps bridge them, but not system-wide on Android TV.",
-                "A first-generation Switch Pro Controller or any other gamepad will work.",
+                "The first Switch Pro Controller works.",
+                "So do most other Bluetooth controllers.",
             ),
             troubleshooting = listOf("switch2-unsupported", "wired-alternative"),
         ),

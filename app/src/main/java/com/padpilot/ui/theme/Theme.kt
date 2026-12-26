@@ -72,7 +72,7 @@ fun PadPilotTheme(content: @Composable () -> Unit) {
     )
 }
 
-private const val AUTO_FOCUS_DELAY_MS = 80L
+internal const val AUTO_FOCUS_DELAY_MS = 80L
 
 /** Long enough for [autoFocus] to land and for the scroll that brings the focused item into view. */
 private const val SETTLE_AFTER_AUTO_FOCUS_MS = 250L
@@ -91,7 +91,7 @@ fun Modifier.autoFocus(): Modifier = composed {
 }
 
 /** Share of the visible height that one arrow press scrolls when no button is further along. */
-private const val REMOTE_SCROLL_FRACTION = 0.6f
+internal const val REMOTE_SCROLL_FRACTION = 0.6f
 
 /**
  * Vertical scrolling that works with only a remote's arrows. Up/Down move between buttons as

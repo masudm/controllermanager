@@ -111,7 +111,13 @@ object SystemScreens {
 
     /** Try the TV pairing screen first, then Bluetooth settings. Returns false if neither opened. */
     fun openPairingFallback(context: Context): Boolean =
-        tryStart(context, tvPairing()) || tryStart(context, bluetoothSettings())
+        tryStart(context, tvPairing()) || openBluetoothSettings(context)
+
+    /** SHIELD has no Bluetooth settings activity, so fall back to the main settings screen. */
+    fun openBluetoothSettings(context: Context): Boolean =
+        tryStart(context, bluetoothSettings()) || tryStart(context, mainSettings())
+
+    private fun mainSettings() = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun tryStart(context: Context, intent: Intent): Boolean = try {
         context.startActivity(intent); true

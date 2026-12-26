@@ -6,7 +6,9 @@ import com.padpilot.guide.ButtonComboStep
 import com.padpilot.guide.ChooseVariantStep
 import com.padpilot.guide.DoneStep
 import com.padpilot.guide.InfoStep
+import com.padpilot.guide.PairStep
 import com.padpilot.guide.QuestionStep
+import com.padpilot.guide.pairingCombo
 import com.padpilot.platform.SystemCapabilities
 import com.padpilot.scenarios.ScenarioCatalog
 import com.padpilot.scenarios.ScenarioContext
@@ -23,6 +25,32 @@ import java.util.zip.CRC32
  */
 class CatalogTest {
 
+    @Test fun everyProfileSaysHowToSwitchOn() {
+        ControllerCatalog.all.forEach { p ->
+            (listOf(null) + p.variants.map { it.id }).forEach { variantId ->
+                val switchOn = p.switchOnFor(variantId)
+                assertTrue("${p.id}/$variantId", switchOn.buttons.isNotEmpty() || switchOn.before.isNotEmpty())
+            }
+        }
+    }
+
+    @Test fun noPageJustForTurningAControllerOff() {
+        assertTrue(ControllerCatalog.all.flatMap { it.steps }.none { it.id == "power-off" })
+    }
+
+    @Test fun variantIsRecognisedFromItsBluetoothName() {
+        fun variant(profileId: String, name: String) = ControllerCatalog.get(profileId)!!.variantFor(name)?.id
+        assertEquals("nova", variant("gamesir", "GameSir-Nova 2 Lite"))
+        assertEquals("t4pro", variant("gamesir", "GameSir-T4 Pro"))
+        assertEquals("g7pro", variant("gamesir", "GameSir-G7 Pro"))
+        assertEquals("sn30pro", variant("8bitdo", "8BitDo SN30 Pro+"))
+        assertEquals("pro2", variant("8bitdo", "8BitDo Pro 2"))
+    }
+
+    @Test fun novaReconnectsWithHomeAndA() {
+        assertEquals(listOf("Home", "A"), ControllerCatalog.get("gamesir")!!.switchOnFor("nova").buttons)
+    }
+
     @Test fun profileIdsAreUnique() {
         val ids = ControllerCatalog.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
@@ -36,7 +64,8 @@ class CatalogTest {
             val anchors = ControllerDrawings.forController(p.id, variantId).anchors
             val steps = p.stepsFor(variantId)
             val highlighted = steps.filterIsInstance<ButtonComboStep>().flatMap { it.highlight } +
-                steps.filterIsInstance<InfoStep>().flatMap { it.highlight }
+                steps.filterIsInstance<InfoStep>().flatMap { it.highlight } +
+                p.switchOnFor(variantId).highlight
             highlighted.filter { it !in anchors }.map { "${p.id}/${variantId ?: "-"}: $it" }
         }
         assertTrue("Run tools/draw_controllers.py after adding: $missing", missing.isEmpty())
@@ -91,6 +120,24 @@ class CatalogTest {
     @Test fun comboStepsHighlightSomething() {
         ControllerCatalog.all.flatMap { p -> p.steps.filterIsInstance<ButtonComboStep>().map { p.id to it } }
             .forEach { (pid, s) -> assertTrue("$pid/${s.id}", s.highlight.isNotEmpty() && s.buttons.isNotEmpty()) }
+    }
+
+    @Test fun gameSirNovaForcesPairingRightBeforeTheSearch() {
+        val steps = ControllerCatalog.get("gamesir")!!.stepsFor("nova")
+        val combo = pairingCombo(steps)!!
+        assertEquals(listOf("Home", "Screenshot"), combo.buttons)
+        assertEquals(3, combo.holdSeconds)
+        assertTrue(steps[steps.indexOf(combo) + 1] is PairStep)
+    }
+
+    @Test fun dualSensePairingComboIsNotPowerOff() {
+        val steps = ControllerCatalog.get("dualsense")!!.stepsFor(null)
+        assertEquals(listOf("Create", "PS"), pairingCombo(steps)!!.buttons)
+    }
+
+    @Test fun comboStepsSayHowLongAndWhatToExpect() {
+        ControllerCatalog.all.flatMap { p -> p.steps.filterIsInstance<ButtonComboStep>().map { p.id to it } }
+            .forEach { (pid, s) -> assertTrue("$pid/${s.id}", s.expect.isNotBlank() && s.holdSeconds > 0) }
     }
 
     @Test fun identifiesCommonControllers() {

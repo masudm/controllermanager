@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.padpilot.controllers.ControllerCatalog
+import com.padpilot.input.ConnectedController
 import com.padpilot.platform.AppLog
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,21 @@ data class BondedDevice(
 ) {
     val label get() = name ?: address
 }
+
+/**
+ * The pairings that belong to one input device. Android 11 and older don't expose an input
+ * device's Bluetooth address, so several same-name controllers can be indistinguishable and
+ * more than one result is possible.
+ */
+fun matchingPairings(bonded: List<BondedDevice>, address: String?, name: String): List<BondedDevice> {
+    if (address != null) return bonded.filter { it.address.equals(address, ignoreCase = true) }
+    val sameName = bonded.filter { it.name == name }
+    return sameName.filter { it.connected == true }.ifEmpty { sameName }
+}
+
+/** Addresses of the pairings that [controllers] are using right now. */
+fun addressesInUse(bonded: List<BondedDevice>, controllers: List<ConnectedController>): Set<String> =
+    controllers.flatMap { matchingPairings(bonded, it.bluetoothAddress, it.name) }.map { it.address }.toSet()
 
 data class BondEvent(val address: String, val name: String?, val state: Int, val previous: Int)
 
@@ -172,25 +188,34 @@ class BluetoothRepository(private val context: Context) {
 
     // ---------- discovery ----------
 
-    fun startDiscovery(): Boolean {
+    /**
+     * Classic inquiry and a full-duty LE scan take radio time from connected controllers and can make
+     * them time out: [lowEnergyOnly] skips the inquiry, [shareRadio] lowers the LE duty cycle.
+     */
+    fun startDiscovery(lowEnergyOnly: Boolean, shareRadio: Boolean): Boolean {
         val a = adapter ?: return false
         if (!hasScanPermission()) return false
         _state.update { it.copy(found = emptyMap()) }
         return try {
             if (a.isDiscovering) a.cancelDiscovery()
-            val ok = a.startDiscovery()
-            AppLog.i("BT", "startDiscovery -> $ok")
-            startLeScan()
-            ok
+            val lowEnergyStarted = startLeScan(shareRadio)
+            if (lowEnergyOnly && lowEnergyStarted) return true
+            startClassicDiscovery(a)
         } catch (e: SecurityException) {
             AppLog.w("BT", "startDiscovery denied", e); false
         }
     }
 
+    private fun startClassicDiscovery(adapter: BluetoothAdapter): Boolean {
+        val started = adapter.startDiscovery()
+        AppLog.i("BT", "startDiscovery -> $started")
+        return started
+    }
+
     fun stopDiscovery() {
         try { adapter?.cancelDiscovery() } catch (_: SecurityException) {}
         stopLeScan()
-        _state.update { it.copy(discovering = false) }
+        _state.update { it.copy(discovering = false, found = emptyMap()) }
     }
 
     /** Extra LE scan: catches Low Energy controllers that classic discovery misses on some stacks. */
@@ -198,16 +223,33 @@ class BluetoothRepository(private val context: Context) {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             onFound(result.device, result.rssi, result.scanRecord?.deviceName, forceLe = true)
         }
+
+        override fun onScanFailed(errorCode: Int) {
+            AppLog.w("BT", "LE scan failed: $errorCode")
+            leScanning = false
+            val classicStarted = try {
+                adapter?.let { startClassicDiscovery(it) } == true
+            } catch (e: SecurityException) {
+                AppLog.w("BT", "startDiscovery denied", e); false
+            }
+            if (!classicStarted) _state.update { it.copy(discovering = false) }
+        }
     }
 
-    private fun startLeScan() {
-        val scanner = adapter?.bluetoothLeScanner ?: return
-        try {
-            val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+    private fun startLeScan(shareRadio: Boolean): Boolean {
+        stopLeScan()
+        val scanner = adapter?.bluetoothLeScanner ?: return false
+        val scanMode = if (shareRadio) ScanSettings.SCAN_MODE_BALANCED else ScanSettings.SCAN_MODE_LOW_LATENCY
+        return try {
+            val settings = ScanSettings.Builder().setScanMode(scanMode).build()
             scanner.startScan(null, settings, leCallback)
             leScanning = true
+            _state.update { it.copy(discovering = true) }
+            AppLog.i("BT", "LE scan started, mode $scanMode")
+            true
         } catch (e: Exception) {
             AppLog.w("BT", "LE scan unavailable", e)
+            false
         }
     }
 

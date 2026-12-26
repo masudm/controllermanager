@@ -8,8 +8,8 @@ Pick your controller, follow a step-by-step guide, and PadPilot handles the Blue
 
 Connected controllers appear as live testers: buttons, sticks, triggers, rumble, lights, touchpad and motion.
 
-> **Status: prototype.** It builds and passes lint and unit tests, and it runs on an Android 11 TV
-> emulator. It has not been tried with real controllers yet.
+> **Status: early release.** Pairing has been tried on an NVIDIA SHIELD (Android 11) with DualSense,
+> GameSir Nova 2 Lite and Stadia controllers. Other controllers and devices are untested.
 
 ## Build & install
 
@@ -167,7 +167,7 @@ and adds a "next time" reminder. `REMEMBERS_ONE_HOST` and `WAKES_CONSOLE` add co
 |---|---|
 | Forget a controller | Companion Device API `removeBond(associationId)` (Android 16+, if PadPilot paired it) → hidden `BluetoothDevice.removeBond()` (expected to work up to Android 12L, so on SHIELD) → root helper → Shizuku helper → open Bluetooth settings and watch for the unpair |
 | Pair | Companion Device chooser (Android 16+) or in-app discovery + `createBond()` → Android TV "Add accessory" screen → Bluetooth settings. Success is detected from real input, whatever path was used |
-| Connect after pairing | wait for Android → hidden HID-host `connect()` → Bluetooth settings |
+| Connect after pairing | wait for Android → hidden HID-host `connect()` → a card that opens Android's pairing screen |
 | Restart Bluetooth | `disable()/enable()` (≤ Android 12) → `cmd bluetooth_manager` via root/Shizuku → manual |
 | Rumble | `InputDevice.vibratorManager` (12+) / `vibrator` (older) → raw HID report (root, PlayStation) |
 | Lights / battery / motion | Android 12+ `InputDevice` APIs → raw HID light bar (root, PlayStation) |

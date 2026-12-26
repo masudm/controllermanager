@@ -172,7 +172,7 @@ object ScenarioCatalog {
             symptom = "It worked before but won't reconnect now",
             why = "Some controllers lose their pairing state with some TV boxes (Stadia on SHIELD is the best-known case), or it reconnected to another device.",
             fixes = listOf(
-                Fix("Press the home button once and wait 5 seconds."),
+                Fix("Switch the controller on the way you normally do, and give it a few moments to reconnect."),
                 Fix("Forget it and pair again. PadPilot does this in one step.", FORGET_AND_REPAIR),
                 Fix("Turn off the other devices it may have connected to."),
             ),
@@ -183,7 +183,7 @@ object ScenarioCatalog {
             why = "Low battery, the controller's sleep timer, interference, or too many Bluetooth devices.",
             fixes = listOf(
                 Fix("Charge it. Many controllers get unreliable below 20%."),
-                Fix("Controllers sleep after 10–15 minutes idle. Press home to wake."),
+                Fix("Many controllers sleep after 10–15 minutes idle. Switch it on again to wake it."),
                 Fix("Move USB 3 drives/hubs away from the box. USB 3 causes 2.4 GHz interference."),
                 Fix("Disconnect Bluetooth devices you aren't using.", FORGET_UNUSED),
             ),

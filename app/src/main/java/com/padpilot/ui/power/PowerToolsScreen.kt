@@ -106,7 +106,7 @@ fun PowerToolsScreen(vm: GuideViewModel) {
             // Always present, so the remote lands inside this page; Up scrolls back to the text above.
             PrimaryButton("Restart Bluetooth", { vm.perform(FixAction.RESTART_BLUETOOTH) {} }, Modifier.autoFocus(), enabled = !vm.busy)
             SecondaryButton("Forget unused controllers", { vm.perform(FixAction.FORGET_UNUSED) {} }, enabled = !vm.busy)
-            SecondaryButton("Bluetooth settings", { SystemScreens.tryStart(graph.app, SystemScreens.bluetoothSettings()) })
+            SecondaryButton("Bluetooth settings", { SystemScreens.openBluetoothSettings(graph.app) })
             if (caps.hasTvPairingScreen) SecondaryButton("Android pairing screen", { SystemScreens.openPairingFallback(graph.app) })
         }
 

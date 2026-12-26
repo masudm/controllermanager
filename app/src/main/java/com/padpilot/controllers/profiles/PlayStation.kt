@@ -7,6 +7,7 @@ import com.padpilot.controllers.ControllerProfile
 import com.padpilot.controllers.FaceLabels
 import com.padpilot.controllers.HardwareId
 import com.padpilot.controllers.Quirk
+import com.padpilot.controllers.SwitchOn
 import com.padpilot.controllers.Transport
 import com.padpilot.controllers.Variant
 import com.padpilot.controllers.names
@@ -16,8 +17,15 @@ import com.padpilot.guide.InfoStep
 
 private const val SONY = 0x054C
 
+private val playStationSwitchOn = SwitchOn(
+    buttons = listOf("PS"),
+    highlight = setOf(Control.HOME),
+    tips = listOf(CommonSteps.PAIRING_LOST_TIP),
+)
+
 val DualSense = ControllerProfile(
     id = "dualsense",
+    switchOn = playStationSwitchOn,
     displayName = "PlayStation 5 DualSense",
     maker = "Sony",
     art = ArtSpec(faceLabels = FaceLabels.SHAPES, hasTouchpad = true),
@@ -31,17 +39,7 @@ val DualSense = ControllerProfile(
     quirks = setOf(Quirk.REMEMBERS_ONE_HOST, Quirk.WAKES_CONSOLE, Quirk.PAIRING_CONFIRMATION_POPUP),
     variants = emptyList(),
     steps = listOf(
-        CommonSteps.charge(" If it was last used with a PS5, turn the PS5 fully off so the controller doesn't reconnect to it."),
-        ButtonComboStep(
-            id = "power-off",
-            title = "Turn the controller off",
-            buttons = listOf("PS"),
-            highlight = setOf(Control.HOME),
-            holdSeconds = 10,
-            expect = "The light bar goes dark.",
-            body = "Skip this if it's already off.",
-            troubleshooting = listOf("wakes-console"),
-        ),
+        CommonSteps.charge("Turn your PS5 fully off."),
         CommonSteps.forgetOld(),
         ButtonComboStep(
             id = "pair-mode",
@@ -49,9 +47,9 @@ val DualSense = ControllerProfile(
             buttons = listOf("Create", "PS"),
             highlight = setOf(Control.CAPTURE, Control.HOME),
             holdSeconds = 3,
-            expect = "The light bar starts blinking quickly (double-flashes).",
-            startFrom = "Controller off",
-            body = "Create is the small button to the left of the touchpad. Hold both until the light bar blinks.",
+            expect = "the light bar flashes quickly.",
+            before = listOf("Turn the controller OFF first. Hold PS for 10 seconds, until the light goes out."),
+            tips = listOf("Create is the small button left of the touchpad."),
             troubleshooting = listOf("not-found", "wakes-console", "pairing-mode-timeout"),
         ),
         CommonSteps.pair(),
@@ -74,6 +72,7 @@ val DualSense = ControllerProfile(
 
 val DualShock4 = ControllerProfile(
     id = "dualshock4",
+    switchOn = playStationSwitchOn,
     displayName = "PlayStation 4 DualShock 4",
     maker = "Sony",
     art = ArtSpec(faceLabels = FaceLabels.SHAPES, hasTouchpad = true),
@@ -86,12 +85,7 @@ val DualShock4 = ControllerProfile(
     quirks = setOf(Quirk.REMEMBERS_ONE_HOST, Quirk.WAKES_CONSOLE, Quirk.KNOWN_INPUT_LAG, Quirk.PAIRING_CONFIRMATION_POPUP),
     variants = emptyList(),
     steps = listOf(
-        CommonSteps.charge(" Turn off any PS4 nearby."),
-        ButtonComboStep(
-            id = "power-off", title = "Turn the controller off", buttons = listOf("PS"),
-            highlight = setOf(Control.HOME), holdSeconds = 10, expect = "The light bar goes dark.",
-            body = "Skip this if it's already off.",
-        ),
+        CommonSteps.charge("Turn off any PS4 nearby."),
         CommonSteps.forgetOld(),
         ButtonComboStep(
             id = "pair-mode",
@@ -99,9 +93,9 @@ val DualShock4 = ControllerProfile(
             buttons = listOf("Share", "PS"),
             highlight = setOf(Control.CAPTURE, Control.HOME),
             holdSeconds = 3,
-            expect = "The light bar double-flashes white/blue repeatedly.",
-            startFrom = "Controller off",
-            body = "Share is the small button left of the touchpad.",
+            expect = "the light bar flashes white twice, again and again.",
+            before = listOf("Turn the controller OFF first. Hold PS for 10 seconds, until the light goes out."),
+            tips = listOf("Share is the small button left of the touchpad."),
             troubleshooting = listOf("not-found", "wakes-console", "pairing-mode-timeout"),
         ),
         CommonSteps.pair(),
@@ -118,6 +112,7 @@ val DualShock4 = ControllerProfile(
 
 val DualShock3 = ControllerProfile(
     id = "dualshock3",
+    switchOn = playStationSwitchOn,
     displayName = "PlayStation 3 DualShock 3",
     maker = "Sony",
     art = ArtSpec(faceLabels = FaceLabels.SHAPES),
@@ -130,17 +125,19 @@ val DualShock3 = ControllerProfile(
         InfoStep(
             id = "ds3-intro",
             title = "DualShock 3 pairs by cable",
-            body = "The PS3 controller doesn't have a pairing mode. It learns its host over USB. NVIDIA SHIELD supports this. Most other Android devices don't support it wirelessly.",
+            body = "The PS3 controller pairs with a USB cable, not with buttons.",
             bullets = listOf(
-                "Use a USB data cable (mini-USB).",
-                "Genuine Sony controllers work best. Many clones don't pair wirelessly at all.",
+                "It works on NVIDIA SHIELD. Most other Android devices only support it by cable.",
+                "Use a mini-USB cable that carries data, not a charge-only one.",
+                "Copies of the Sony controller often won't pair.",
             ),
             troubleshooting = listOf("wired-alternative"),
         ),
         InfoStep(
             id = "ds3-plug",
             title = "Plug it in, then unplug",
-            body = "Plug the controller into the TV box. Wait 5 seconds, unplug it, then press the PS button.",
+            body = "",
+            bullets = listOf("Plug the controller into the TV box.", "Wait 5 seconds.", "Unplug it.", "Press the PS button."),
             highlight = setOf(Control.HOME),
             troubleshooting = listOf("pair-failed", "wired-alternative"),
         ),

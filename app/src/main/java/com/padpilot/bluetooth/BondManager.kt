@@ -7,9 +7,15 @@ import com.padpilot.platform.SystemCapabilities
 import com.padpilot.platform.SystemScreens
 import com.padpilot.privileged.PrivBackend
 import com.padpilot.privileged.PrivilegedManager
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+
+private const val BOND_TIMEOUT_MS = 45_000L
+private const val BOND_RETRY_DELAY_MS = 1_000L
 
 /** One way of doing something. Methods are tried in order until one works. */
 interface Method {
@@ -91,7 +97,7 @@ class BondManager(
         override val label = "You, in Bluetooth settings"
         override fun unavailableReason(): String? = null
         fun run(name: String): Outcome {
-            SystemScreens.tryStart(context, SystemScreens.bluetoothSettings())
+            SystemScreens.openBluetoothSettings(context)
             return Outcome.NeedsUser(
                 "Select \"$name\", then choose Forget / Unpair. Come back here when done; PadPilot is watching for it."
             )
@@ -143,11 +149,34 @@ class BondManager(
         } ?: (bt.bondState(address) == BluetoothDevice.BOND_NONE)
     }
 
+    // ---------------- bond ----------------
+
+    /** Returns the final bond state, or null on timeout. A failed first attempt often works the second time. */
+    suspend fun bondWithRetry(address: String): Int? {
+        if (bt.bondState(address) == BluetoothDevice.BOND_BONDED) return BluetoothDevice.BOND_BONDED
+        val firstResult = attemptBond(address)
+        if (firstResult != BluetoothDevice.BOND_NONE) return firstResult
+        delay(BOND_RETRY_DELAY_MS)
+        return attemptBond(address)
+    }
+
+    private suspend fun attemptBond(address: String): Int? = coroutineScope {
+        // Undispatched: listening starts before createBond, so the result can't be missed.
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(BOND_TIMEOUT_MS) {
+                bt.bondEvents.first { it.address == address && it.state != BluetoothDevice.BOND_BONDING }.state
+            }
+        }
+        if (bt.bond(address)) return@coroutineScope result.await()
+        result.cancel()
+        BluetoothDevice.BOND_NONE
+    }
+
     // ---------------- connect ----------------
 
     /**
      * After bonding most controllers connect on their own. If not, nudge the HID host
-     * profile (hidden API), then fall back to the system screen.
+     * profile (hidden API), then leave it to the user.
      */
     suspend fun ensureConnected(address: String, isInputUp: () -> Boolean, log: (Attempt) -> Unit = {}): Outcome {
         repeat(16) { if (isInputUp()) return Outcome.Done; delay(500) }
@@ -158,8 +187,7 @@ class BondManager(
             log(Attempt("HID connect", r.fold({ "returned $it" }, { "failed: ${it.javaClass.simpleName}" })))
             repeat(16) { if (isInputUp()) return Outcome.Done; delay(500) }
         }
-        SystemScreens.tryStart(context, SystemScreens.bluetoothSettings())
-        return Outcome.NeedsUser("Select the controller in the Bluetooth list to connect it, then come back.")
+        return Outcome.NeedsUser("It paired, but it isn't connecting.")
     }
 
     suspend fun disconnect(address: String): Boolean {
@@ -193,7 +221,7 @@ class BondManager(
             if (waitFor { bt.isEnabled() }) { log(Attempt(priv.state.value.best!!.label, "worked")); return Outcome.Done }
             log(Attempt(priv.state.value.best!!.label, "failed: $off / $on"))
         }
-        SystemScreens.tryStart(context, SystemScreens.bluetoothSettings())
+        SystemScreens.openBluetoothSettings(context)
         return Outcome.NeedsUser("Turn Bluetooth off, wait 5 seconds, and turn it back on.")
     }
 

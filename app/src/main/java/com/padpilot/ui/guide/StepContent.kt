@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +37,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.padpilot.bluetooth.Attempt
+import com.padpilot.bluetooth.BondedDevice
+import com.padpilot.bluetooth.addressesInUse
 import com.padpilot.bluetooth.CompanionPairing
 import com.padpilot.bluetooth.FoundDevice
 import com.padpilot.bluetooth.Outcome
@@ -47,6 +48,7 @@ import com.padpilot.controllers.Quirk
 import com.padpilot.controllers.Transport
 import com.padpilot.guide.ButtonComboStep
 import com.padpilot.guide.ChooseVariantStep
+import com.padpilot.guide.Control
 import com.padpilot.guide.DoneStep
 import com.padpilot.guide.ForgetOldPairingStep
 import com.padpilot.guide.GuideStep
@@ -54,6 +56,7 @@ import com.padpilot.guide.InfoStep
 import com.padpilot.guide.PairStep
 import com.padpilot.guide.QuestionStep
 import com.padpilot.guide.VerifyInputStep
+import com.padpilot.guide.pairingCombo
 import com.padpilot.input.ConnectedController
 import com.padpilot.platform.AppLog
 import com.padpilot.platform.SystemCapabilities
@@ -66,10 +69,17 @@ import com.padpilot.ui.theme.PP
 import com.padpilot.ui.theme.PrimaryButton
 import com.padpilot.ui.theme.SecondaryButton
 import com.padpilot.ui.theme.autoFocus
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+
+private val LIST_MARKER_WIDTH = 28.dp
+private val SIDE_BY_SIDE_MIN_WIDTH = 520.dp
+private const val INSTRUCTIONS_WEIGHT = 0.55f
+private const val ART_WEIGHT = 0.45f
+private const val SEARCH_TIMEOUT_MS = 120_000L
+private const val ANDROID_HELP_AFTER_MS = 20_000L
+private const val OPEN_ANDROID_PAIRING = "Open Android's pairing screen"
 
 /** One composable per step type. Add a new step type → add a branch here. */
 @Composable
@@ -90,26 +100,38 @@ fun StepContent(step: GuideStep, vm: GuideViewModel) {
 // ---------------------------------------------------------------- simple steps
 
 @Composable
-private fun Body(text: String) {
+internal fun Body(text: String) {
     if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodyLarge, color = PP.text)
 }
 
 @Composable
-private fun Bullets(items: List<String>) {
+internal fun Bullets(items: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        items.forEach { Row { Text("•  ", color = PP.accent); Text(it, color = PP.text) } }
+        items.forEach { item -> MarkedItem("•") { Text(item, color = PP.text) } }
+    }
+}
+
+/** One list entry whose wrapped lines stay indented past the bullet or number. */
+@Composable
+internal fun MarkedItem(marker: String, content: @Composable () -> Unit) {
+    Row {
+        Text(marker, Modifier.width(LIST_MARKER_WIDTH), color = PP.accent)
+        Box(Modifier.weight(1f)) { content() }
     }
 }
 
 @Composable
 private fun InfoStepView(step: InfoStep, profile: ControllerProfile, vm: GuideViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Body(step.body)
-        Bullets(step.bullets)
-        if (step.highlight.isNotEmpty()) ControllerArt(profile, Modifier.widthIn(max = 320.dp), highlight = step.highlight, variantId = vm.variantId)
-        step.link?.let { LinkWithQr(it) }
+    StepPage(vm, actions = {
         // An info page can end a guide (e.g. "this controller has no Bluetooth").
-        if (vm.stepIndex >= vm.steps.lastIndex) PrimaryButton("Done", vm::home, Modifier.autoFocus()) else PrimaryButton("Next", vm::next, Modifier.autoFocus())
+        if (vm.stepIndex >= vm.steps.lastIndex) PrimaryButton("Done", vm::home) else PrimaryButton("Next", vm::next)
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Body(step.body)
+            Bullets(step.bullets)
+            if (step.highlight.isNotEmpty()) ControllerArt(profile, Modifier.widthIn(max = 320.dp), highlight = step.highlight, variantId = vm.variantId)
+            step.link?.let { LinkWithQr(it) }
+        }
     }
 }
 
@@ -122,64 +144,93 @@ fun LinkWithQr(url: String) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComboStepView(step: ButtonComboStep, profile: ControllerProfile, vm: GuideViewModel) {
-    val instructions: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            step.startFrom?.let { Text("Start with: $it", color = PP.textDim) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                step.buttons.forEachIndexed { i, b ->
-                    if (i > 0) Text("+", style = MaterialTheme.typography.headlineSmall, color = PP.textDim)
-                    Text(
-                        b, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = PP.bg,
-                        modifier = Modifier.background(PP.highlight, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
-                }
-            }
-            Text("Hold for about ${step.holdSeconds} s", style = MaterialTheme.typography.titleMedium, color = PP.text)
-            Body(step.body)
-            Text("You should see: ${step.expect}", color = PP.good, style = MaterialTheme.typography.titleMedium)
-            PrimaryButton("It's doing that, next", vm::next, Modifier.autoFocus())
-        }
+    StepPage(vm, actions = { PrimaryButton("It worked, next", vm::next) }) {
+        BesideArt(profile, step.highlight, vm.variantId) { ComboInstructions(step) }
     }
-    // Side by side on wide panels (TV), stacked on narrow ones, so everything fits on one screen.
+}
+
+/** Instructions with the controller drawing beside them on wide panels, below on narrow ones. */
+@Composable
+internal fun BesideArt(profile: ControllerProfile, highlight: Set<Control>, variantId: String?, instructions: @Composable () -> Unit) {
     BoxWithConstraints {
-        if (maxWidth > 520.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                ControllerArt(profile, Modifier.weight(0.45f), highlight = step.highlight, variantId = vm.variantId)
-                Box(Modifier.weight(0.55f)) { instructions() }
+        if (maxWidth > SIDE_BY_SIDE_MIN_WIDTH) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(INSTRUCTIONS_WEIGHT)) { instructions() }
+                ControllerArt(profile, Modifier.weight(ART_WEIGHT), highlight = highlight, variantId = variantId)
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ControllerArt(profile, Modifier.widthIn(max = 300.dp), highlight = step.highlight, variantId = vm.variantId)
                 instructions()
+                ControllerArt(profile, Modifier.widthIn(max = 300.dp), highlight = highlight, variantId = variantId)
             }
         }
     }
 }
 
+/** Something to do before pressing the buttons. */
 @Composable
-private fun VariantStepView(step: ChooseVariantStep, profile: ControllerProfile, vm: GuideViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Body(step.body)
-        profile.variants.forEachIndexed { i, v ->
-            SecondaryButton(
-                if (v.description.isBlank()) v.label else "${v.label}  ·  ${v.description}", { vm.chooseVariant(v.id) },
-                Modifier.fillMaxWidth().then(if (i == 0) Modifier.autoFocus() else Modifier),
+internal fun ActionText(text: String) =
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = PP.text)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ButtonChips(buttons: List<String>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        buttons.forEachIndexed { index, button ->
+            if (index > 0) Text("+", style = MaterialTheme.typography.headlineSmall, color = PP.textDim)
+            Text(
+                button, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = PP.bg,
+                modifier = Modifier.background(PP.highlight, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
     }
 }
 
 @Composable
+private fun ComboInstructions(step: ButtonComboStep) {
+    val holdNumber = step.before.size + 1
+    val hold = if (step.buttons.size > 1) "Hold together" else "Hold"
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        step.before.forEachIndexed { index, action -> MarkedItem("${index + 1}.") { ActionText(action) } }
+        MarkedItem("$holdNumber.") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$hold for about ${step.holdSeconds} seconds:", style = MaterialTheme.typography.titleMedium, color = PP.text)
+                ButtonChips(step.buttons)
+            }
+        }
+        MarkedItem("${holdNumber + 1}.") {
+            Text("Wait until: ${step.expect}", color = PP.good, style = MaterialTheme.typography.titleMedium)
+        }
+        step.tips.forEach { tip -> MarkedItem("•") { Text(tip, color = PP.textDim) } }
+    }
+}
+
+@Composable
+private fun VariantStepView(step: ChooseVariantStep, profile: ControllerProfile, vm: GuideViewModel) {
+    StepPage(vm, focusActions = false) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Body(step.body)
+            profile.variants.forEachIndexed { i, v ->
+                SecondaryButton(
+                    if (v.description.isBlank()) v.label else "${v.label}  ·  ${v.description}", { vm.chooseVariant(v.id) },
+                    Modifier.fillMaxWidth().then(if (i == 0) Modifier.autoFocus() else Modifier),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun QuestionStepView(step: QuestionStep, vm: GuideViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(step.question, style = MaterialTheme.typography.titleLarge, color = PP.text)
-        Body(step.detail)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(step.yesLabel, vm::next, Modifier.autoFocus())
-            SecondaryButton(step.noLabel, { vm.openTroubleshoot(step.noScenario) })
+    StepPage(vm, actions = {
+        PrimaryButton(step.yesLabel, vm::next)
+        SecondaryButton(step.noLabel, { vm.openTroubleshoot(step.noScenario) })
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(step.question, style = MaterialTheme.typography.titleLarge, color = PP.text)
+            Body(step.detail)
         }
     }
 }
@@ -199,12 +250,22 @@ private fun ForgetStepView(step: ForgetOldPairingStep, profile: ControllerProfil
     var waitingForUser by remember { mutableStateOf<String?>(null) }
     var permissionAsked by remember { mutableStateOf(false) }
 
+    val controllers by graph.input.controllers.collectAsState()
+    val inUse = addressesInUse(bt.bonded, controllers)
     val hasPerm = graph.bluetooth.hasConnectPermission()
-    val stale = bt.bonded.filter { d ->
-        if (profile.isGenericLike()) false
-        else d.profileId == profile.id || profile.matcher.matchesName(d.name)
+    val targetedAddresses = vm.repairTarget?.addresses.orEmpty()
+    fun isStale(d: BondedDevice): Boolean {
+        if (targetedAddresses.isNotEmpty()) return d.address in targetedAddresses
+        if (d.address in inUse) return false
+        if (profile.isGenericLike()) return false
+        return d.profileId == profile.id || profile.matcher.matchesName(d.name)
     }
+    val stale = bt.bonded.filter(::isStale)
+    val keptConnected = controllers.filter { it.profile?.id == profile.id && targetedAddresses.isEmpty() }
     val mustForget = step.always || vm.repairMode || profile.has(Quirk.FORGET_BEFORE_EVERY_PAIR)
+
+    // The pairing may belong to a controller that is only switched off, so forgetting is never the default.
+    val asksWhichOne = hasPerm && stale.isNotEmpty() && !mustForget && !running && log.isEmpty()
 
     fun runForget() {
         if (running) return
@@ -236,35 +297,54 @@ private fun ForgetStepView(step: ForgetOldPairingStep, profile: ControllerProfil
         if (hasPerm && stale.isEmpty() && (log.isNotEmpty() || waitingForUser != null || mustForget)) { delay(1200); vm.next() }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Body(step.body.ifBlank { "Old pairings can stop a controller connecting. PadPilot removes them first." })
+    StepPage(vm, actions = {
         when {
             !hasPerm -> {
-                Text("PadPilot needs the Bluetooth permission to see existing pairings.", color = PP.warn)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PrimaryButton("Grant permission", { bridge.requestBluetoothPermissions { graph.bluetooth.refreshBonded() } }, Modifier.autoFocus())
-                    SecondaryButton("Skip", vm::next)
-                }
+                PrimaryButton("Grant permission", { bridge.requestBluetoothPermissions { graph.bluetooth.refreshBonded() } }, Modifier.autoFocus())
+                SecondaryButton("Skip", vm::next)
             }
-            stale.isEmpty() && log.isEmpty() -> {
-                Text("✓ No old pairing for this controller.", color = PP.good, style = MaterialTheme.typography.titleMedium)
-                PrimaryButton("Next", vm::next, Modifier.autoFocus())
+            stale.isEmpty() && log.isEmpty() -> PrimaryButton("Next", vm::next, Modifier.autoFocus())
+            asksWhichOne -> {
+                PrimaryButton("No, a different one", vm::next, Modifier.autoFocus())
+                SecondaryButton(if (stale.size == 1) "Yes, forget it first" else "Yes, forget them first", ::runForget)
             }
             else -> {
-                if (stale.isNotEmpty()) Text("Found: " + stale.joinToString { it.label }, color = PP.text)
-                log.takeLast(8).forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
-                waitingForUser?.let {
-                    Text(it, color = PP.warn, style = MaterialTheme.typography.titleMedium)
-                    SecondaryButton("Open Bluetooth settings", { SystemScreens.tryStart(graph.app, SystemScreens.bluetoothSettings()) })
+                if (stale.isNotEmpty() && !running) PrimaryButton(if (log.isEmpty()) "Forget ${stale.size} old pairing(s)" else "Try again", ::runForget, Modifier.autoFocus())
+                if (!mustForget || stale.isEmpty()) SecondaryButton(if (stale.isEmpty()) "Next" else "Skip", vm::next)
+                if (waitingForUser != null) SecondaryButton("Open Bluetooth settings", { SystemScreens.openBluetoothSettings(graph.app) })
+            }
+        }
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!asksWhichOne) Body(step.body.ifBlank { "Old pairings can block a new one. PadPilot removes them first." })
+            if (keptConnected.isNotEmpty()) StaysConnected(keptConnected)
+            when {
+                !hasPerm -> Text("PadPilot needs the Bluetooth permission to see existing pairings.", color = PP.warn)
+                asksWhichOne -> {
+                    Text("Paired here before, but not connected now:", color = PP.text)
+                    Bullets(stale.map { it.label })
+                    Text(
+                        if (stale.size == 1) "Is this the controller you're pairing now?" else "Are you pairing one of these now?",
+                        color = PP.text, style = MaterialTheme.typography.titleMedium,
+                    )
                 }
-                if (running) CircularProgressIndicator(Modifier.size(28.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (stale.isNotEmpty() && !running) PrimaryButton(if (log.isEmpty()) "Forget ${stale.size} old pairing(s)" else "Try again", ::runForget)
-                    if (!mustForget || stale.isEmpty()) SecondaryButton(if (stale.isEmpty()) "Next" else "Skip", vm::next)
+                stale.isEmpty() && log.isEmpty() -> Text("✓ No old pairing for this controller.", color = PP.good, style = MaterialTheme.typography.titleMedium)
+                else -> {
+                    if (stale.isNotEmpty()) Text("Found: " + stale.joinToString { it.label }, color = PP.text)
+                    log.takeLast(8).forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
+                    waitingForUser?.let { Text(it, color = PP.warn, style = MaterialTheme.typography.titleMedium) }
+                    if (running) CircularProgressIndicator(Modifier.size(28.dp))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun StaysConnected(controllers: List<ConnectedController>) {
+    val names = controllers.joinToString { "Controller ${it.number} (${it.name})" }
+    val verb = if (controllers.size == 1) "stays" else "stay"
+    Text("✓ $names $verb connected. You're adding another one.", color = PP.good, style = MaterialTheme.typography.titleMedium)
 }
 
 // ---------------------------------------------------------------- pair step
@@ -277,11 +357,21 @@ private sealed interface PairPhase {
     data object CompanionReady : PairPhase
     data object Searching : PairPhase
     data class Bonding(val device: FoundDevice) : PairPhase
-    data class Connecting(val name: String) : PairPhase
+    data class Connecting(val device: FoundDevice) : PairPhase
     data class Connected(val c: ConnectedController) : PairPhase
-    data class Failed(val reason: String) : PairPhase
-    data class WaitingForUser(val instruction: String) : PairPhase
+    /** [device] is set when one was being paired. */
+    data class Failed(val reason: String, val detail: String? = null, val device: FoundDevice? = null) : PairPhase
+    data class WaitingForUser(val instruction: String, val device: FoundDevice? = null) : PairPhase
 }
+
+private val PairPhase.device: FoundDevice?
+    get() = when (this) {
+        is PairPhase.Bonding -> device
+        is PairPhase.Connecting -> device
+        is PairPhase.Failed -> device
+        is PairPhase.WaitingForUser -> device
+        else -> null
+    }
 
 private fun candidateScore(d: FoundDevice, profile: ControllerProfile): Int = when {
     d.profileId == profile.id -> 3
@@ -305,12 +395,17 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
 
     val before = remember(vm.scanNonce) { controllers.map { it.descriptor }.toSet() }
     val alreadyConnected = remember(vm.scanNonce) {
-        controllers.firstOrNull { !profile.isGenericLike() && it.profile?.id == profile.id }
+        controllers.firstOrNull { !profile.isGenericLike() && it.profile?.id == profile.id && it.descriptor !in vm.connectedAtStart }
     }
+    val sameTypeAtStart = controllers.filter { it.profile?.id == profile.id && it.descriptor in vm.connectedAtStart }
+    val inUse = addressesInUse(bt.bonded, controllers)
+    val available = bt.found.values.filter { it.address !in inUse }
     var phase by remember(vm.scanNonce) { mutableStateOf<PairPhase>(PairPhase.Searching) }
-    var ignoreAlready by remember(vm.scanNonce) { mutableStateOf(false) }
+    var ignoreAlready by remember(vm.scanNonce) { mutableStateOf(vm.repairTarget != null) }
     var autoBonded by remember(vm.scanNonce) { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
+    var bondJob by remember(vm.scanNonce) { mutableStateOf<Job?>(null) }
+    var searchingForLong by remember(vm.scanNonce) { mutableStateOf(false) }
     val attempts = remember(vm.scanNonce) { mutableStateListOf<String>() }
 
     fun decide(): PairPhase = when {
@@ -325,27 +420,29 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
     fun bondTo(d: FoundDevice) {
         graph.bluetooth.stopDiscovery()
         phase = PairPhase.Bonding(d)
-        scope.launch {
-            if (!graph.bluetooth.bond(d.address)) {
-                phase = PairPhase.Failed("Android refused to start pairing with ${d.label}.")
+        vm.deviceBeingPaired = d
+        bondJob = scope.launch {
+            val bondState = graph.bonds.bondWithRetry(d.address)
+            if (bondState != BluetoothDevice.BOND_BONDED) {
+                val reason = if (bondState == null) "Pairing timed out. The controller may have left pairing mode."
+                else "Pairing with ${d.label} failed."
+                phase = PairPhase.Failed(reason, device = d)
                 return@launch
             }
-            val ev = withTimeoutOrNull(45_000) {
-                graph.bluetooth.bondEvents.first { it.address == d.address && it.state != BluetoothDevice.BOND_BONDING }
-            }
-            when (ev?.state) {
-                BluetoothDevice.BOND_BONDED -> {
-                    phase = PairPhase.Connecting(d.label)
-                    val o = graph.bonds.ensureConnected(
-                        d.address,
-                        isInputUp = { graph.input.controllers.value.any { matchesNew(it, profile, before) } },
-                    ) { a -> attempts += "${a.method}: ${a.outcome}" }
-                    if (o is Outcome.NeedsUser) phase = PairPhase.WaitingForUser(o.instruction)
-                }
-                BluetoothDevice.BOND_NONE -> phase = PairPhase.Failed("Pairing with ${d.label} failed.")
-                else -> phase = PairPhase.Failed("Pairing timed out. The controller may have left pairing mode.")
-            }
+            phase = PairPhase.Connecting(d)
+            val o = graph.bonds.ensureConnected(
+                d.address,
+                isInputUp = { graph.input.controllers.value.any { matchesNew(it, profile, before) } },
+            ) { a -> attempts += "${a.method}: ${a.outcome}" }
+            if (o is Outcome.NeedsUser) phase = PairPhase.WaitingForUser(o.instruction, d)
         }
+    }
+
+    fun openAndroidPairing() {
+        bondJob?.cancel()
+        // Leaving the Searching phase stops our own search, so both don't pair at once.
+        phase = PairPhase.WaitingForUser("Pair the controller in Android's screen, then come back here.", phase.device)
+        SystemScreens.openPairingFallback(graph.app)
     }
 
     // Entry / re-evaluation when Bluetooth state or permissions change.
@@ -357,20 +454,40 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
             bridge.requestBluetoothPermissions { granted -> if (granted) phase = decide() else permissionDenied = true }
         }
     }
-    // Keep discovery running while searching (each run lasts ~12 s).
+    // The TV box's Bluetooth service can crash and restart while pairing.
+    LaunchedEffect(bt.enabled) {
+        if (bt.enabled || (phase !is PairPhase.Bonding && phase !is PairPhase.Connecting)) return@LaunchedEffect
+        bondJob?.cancel()
+        phase = PairPhase.Failed(
+            "Bluetooth on this TV box restarted by itself. It's not your fault.",
+            detail = "Other controllers may have disconnected. Turn them back on afterwards.",
+            device = phase.device,
+        )
+    }
+    // Keep discovery running while searching (classic runs end after ~12 s; LE scans run until stopped).
     LaunchedEffect(phase is PairPhase.Searching, vm.scanNonce) {
         if (phase !is PairPhase.Searching) return@LaunchedEffect
         val started = System.currentTimeMillis()
-        while (phase is PairPhase.Searching && System.currentTimeMillis() - started < 120_000) {
-            if (!graph.bluetooth.state.value.discovering) graph.bluetooth.startDiscovery()
-            delay(2000)
+        try {
+            while (phase is PairPhase.Searching && System.currentTimeMillis() - started < SEARCH_TIMEOUT_MS) {
+                searchingForLong = System.currentTimeMillis() - started >= ANDROID_HELP_AFTER_MS
+                if (!graph.bluetooth.state.value.discovering) {
+                    graph.bluetooth.startDiscovery(
+                        lowEnergyOnly = profile.transport == Transport.LOW_ENERGY,
+                        shareRadio = graph.input.controllers.value.isNotEmpty(),
+                    )
+                }
+                delay(2000)
+            }
+            if (phase is PairPhase.Searching) phase = PairPhase.Failed("Couldn't find the controller.")
+        } finally {
+            graph.bluetooth.stopDiscovery()
         }
-        graph.bluetooth.stopDiscovery()
     }
     // Auto-pick an exact match.
     LaunchedEffect(bt.found, phase) {
         if (phase !is PairPhase.Searching || autoBonded || profile.isGenericLike()) return@LaunchedEffect
-        bt.found.values.firstOrNull { it.profileId == profile.id }?.let { autoBonded = true; bondTo(it) }
+        available.firstOrNull { it.profileId == profile.id }?.let { autoBonded = true; bondTo(it) }
     }
     // Success from ANY path (our pairing, Android's screen, USB…).
     LaunchedEffect(controllers) {
@@ -387,105 +504,140 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
     }
 
     val connectedCount = controllers.size
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Body(step.body)
-        if (connectedCount >= caps.softControllerLimit) {
-            Text(
-                "You already have $connectedCount controllers connected. Bluetooth may be full: disconnect one if pairing fails.",
-                color = PP.warn,
-            )
+    val connectedAlready = alreadyConnected.takeIf { !ignoreAlready && phase !is PairPhase.Connected }
+    val needsHelp = phase is PairPhase.Failed || phase is PairPhase.WaitingForUser
+    val hasAndroidScreen = caps.hasTvPairingScreen || caps.hasBluetoothSettingsScreen
+    val androidHelp: @Composable () -> Unit = {
+        if (hasAndroidScreen) AndroidPairingHelp(pairingCombo(vm.steps), ::openAndroidPairing)
+    }
+    val actions: @Composable () -> Unit = actions@{
+        if (connectedAlready != null) {
+            PrimaryButton("It's working, continue", vm::next)
+            SecondaryButton("Pair another one", { ignoreAlready = true })
+            return@actions
         }
-        if (alreadyConnected != null && !ignoreAlready && phase !is PairPhase.Connected) {
-            Text("Controller ${alreadyConnected.number} (${alreadyConnected.name}) is already connected.", color = PP.good, style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton("It's working, continue", vm::next)
-                SecondaryButton("Pair another one", { ignoreAlready = true })
-            }
-            return@Column
-        }
-        when (val p = phase) {
-            PairPhase.NoBluetooth -> Text("This device has no Bluetooth. Use a USB controller instead.", color = PP.bad)
-            PairPhase.BluetoothOff -> {
-                Text("Bluetooth is off.", color = PP.warn, style = MaterialTheme.typography.titleMedium)
-                PrimaryButton("Turn Bluetooth on", bridge::requestEnableBluetooth)
-            }
-            PairPhase.NeedsPermission -> {
-                Text("PadPilot needs permission to search for Bluetooth devices.", color = PP.warn)
-                PrimaryButton("Grant permission", { bridge.requestBluetoothPermissions { if (it) phase = decide() else permissionDenied = true } })
-                if (permissionDenied) SecondaryButton("Open app settings", { SystemScreens.tryStart(graph.app, SystemScreens.appSettings(graph.app)) })
-            }
-            PairPhase.NeedsLocation -> {
-                Text("Android ${caps.release} only shows Bluetooth search results with location turned on.", color = PP.warn)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PrimaryButton("Open location settings", { SystemScreens.tryStart(graph.app, SystemScreens.locationSettings()) })
-                    SecondaryButton("Check again", { phase = decide() })
+        if (hasAndroidScreen && needsHelp) PrimaryButton(OPEN_ANDROID_PAIRING, ::openAndroidPairing)
+        if (hasAndroidScreen && !needsHelp) SecondaryButton(OPEN_ANDROID_PAIRING, ::openAndroidPairing)
+        if (phase is PairPhase.Searching || needsHelp) SecondaryButton("Search again", { vm.perform(com.padpilot.scenarios.FixAction.RESTART_SCAN) {} })
+    }
+    // Keyed so focus returns to the bar when its buttons are swapped.
+    key(connectedAlready != null, needsHelp) {
+        StepPage(vm, actions = actions) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Body(step.body)
+                if (connectedCount >= caps.softControllerLimit) {
+                    Text(
+                        "You already have $connectedCount controllers connected. Bluetooth may be full: disconnect one if pairing fails.",
+                        color = PP.warn,
+                    )
                 }
-            }
-            PairPhase.CompanionReady -> {
-                Text("Android will show a list of nearby controllers. Pick yours.", color = PP.text)
-                PrimaryButton("Find my controller", {
-                    if (Build.VERSION.SDK_INT >= 33) graph.companion.associate(profile.matcher.names.firstOrNull()?.pattern) { ev ->
-                        when (ev) {
-                            is CompanionPairing.Event.Chooser -> bridge.launchIntentSender(ev.sender) {}
-                            is CompanionPairing.Event.Associated -> bondTo(FoundDevice(ev.address, null, null, true, false, profile.id))
-                            is CompanionPairing.Event.Failed -> { attempts += "Companion: ${ev.reason}"; phase = PairPhase.Searching }
+                if (connectedAlready != null) {
+                    Text("Controller ${connectedAlready.number} (${connectedAlready.name}) is already connected.", color = PP.good, style = MaterialTheme.typography.titleMedium)
+                    return@Column
+                }
+                if (sameTypeAtStart.isNotEmpty() && phase is PairPhase.Searching) StaysConnected(sameTypeAtStart)
+                when (val p = phase) {
+                    PairPhase.NoBluetooth -> Text("This device has no Bluetooth. Use a USB controller instead.", color = PP.bad)
+                    PairPhase.BluetoothOff -> {
+                        Text("Bluetooth is off.", color = PP.warn, style = MaterialTheme.typography.titleMedium)
+                        PrimaryButton("Turn Bluetooth on", bridge::requestEnableBluetooth)
+                    }
+                    PairPhase.NeedsPermission -> {
+                        Text("PadPilot needs permission to search for Bluetooth devices.", color = PP.warn)
+                        PrimaryButton("Grant permission", { bridge.requestBluetoothPermissions { if (it) phase = decide() else permissionDenied = true } })
+                        if (permissionDenied) SecondaryButton("Open app settings", { SystemScreens.tryStart(graph.app, SystemScreens.appSettings(graph.app)) })
+                    }
+                    PairPhase.NeedsLocation -> {
+                        Text("Android ${caps.release} only shows Bluetooth search results with location turned on.", color = PP.warn)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PrimaryButton("Open location settings", { SystemScreens.tryStart(graph.app, SystemScreens.locationSettings()) })
+                            SecondaryButton("Check again", { phase = decide() })
                         }
                     }
-                })
-            }
-            PairPhase.Searching -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text("Searching… keep the controller flashing.", style = MaterialTheme.typography.titleMedium, color = PP.text)
+                    PairPhase.CompanionReady -> {
+                        Text("Android will show a list of nearby controllers. Pick yours.", color = PP.text)
+                        PrimaryButton("Find my controller", {
+                            if (Build.VERSION.SDK_INT >= 33) graph.companion.associate(profile.matcher.names.firstOrNull()?.pattern) { ev ->
+                                when (ev) {
+                                    is CompanionPairing.Event.Chooser -> bridge.launchIntentSender(ev.sender) {}
+                                    is CompanionPairing.Event.Associated -> bondTo(FoundDevice(ev.address, null, null, true, false, profile.id))
+                                    is CompanionPairing.Event.Failed -> { attempts += "Companion: ${ev.reason}"; phase = PairPhase.Searching }
+                                }
+                            }
+                        })
+                    }
+                    PairPhase.Searching -> {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(Modifier.size(24.dp))
+                            Text("Searching… keep the controller flashing.", style = MaterialTheme.typography.titleMedium, color = PP.text)
+                        }
+                        val candidates = available.filter { candidateScore(it, profile) > 0 }.sortedByDescending { candidateScore(it, profile) * 1000 + (it.rssi ?: -200) }
+                        val others = available.filter { candidateScore(it, profile) == 0 && it.name != null }
+                        if (candidates.isEmpty() && searchingForLong) androidHelp()
+                        if (candidates.isEmpty()) Text("Nothing that looks like a controller yet.", color = PP.textDim)
+                        candidates.take(6).forEach { d ->
+                            val type = ControllerCatalog.get(d.profileId ?: "")?.displayName ?: if (d.isGamepadClass) "Gamepad" else "Device"
+                            SecondaryButton("Pair  ${d.label}  ·  $type", { bondTo(d) }, Modifier.fillMaxWidth())
+                        }
+                        if (others.isNotEmpty()) {
+                            Text("Other devices nearby (${others.size}): " + others.take(5).joinToString { it.label }, color = PP.textDim, style = MaterialTheme.typography.bodySmall)
+                            if (profile.isGenericLike()) others.take(4).forEach { d -> SecondaryButton("Pair  ${d.label}", { bondTo(d) }, Modifier.fillMaxWidth()) }
+                        }
+                    }
+                    is PairPhase.Bonding -> {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(Modifier.size(24.dp))
+                            Text("Pairing with ${p.device.label}…", style = MaterialTheme.typography.titleMedium)
+                        }
+                        if (bt.pairingRequest == p.device.address || profile.has(Quirk.PAIRING_CONFIRMATION_POPUP)) {
+                            Text("If a pop-up appears, choose Pair / OK (use the TV remote).", color = PP.highlight)
+                        }
+                    }
+                    is PairPhase.Connecting -> {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(Modifier.size(24.dp))
+                            Text("Paired. Waiting for ${p.device.label} to connect…", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    is PairPhase.Connected -> Text("✓ Connected as Controller ${p.c.number}", color = PP.good, style = MaterialTheme.typography.headlineSmall)
+                    is PairPhase.Failed -> {
+                        Text(p.reason, color = PP.bad, style = MaterialTheme.typography.titleMedium)
+                        p.detail?.let { Text(it, color = PP.text) }
+                        androidHelp()
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val device = p.device
+                            if (device != null) PrimaryButton("Pair it again", { vm.pairAgain(device.label, device.address) })
+                            else PrimaryButton("Try again", { vm.perform(com.padpilot.scenarios.FixAction.RESTART_SCAN) {} })
+                            SecondaryButton("What went wrong?", { vm.openTroubleshoot("pair-failed") })
+                        }
+                    }
+                    is PairPhase.WaitingForUser -> {
+                        Text(p.instruction, color = PP.warn, style = MaterialTheme.typography.titleMedium)
+                        androidHelp()
+                        p.device?.let { device -> PrimaryButton("Pair it again", { vm.pairAgain(device.label, device.address) }) }
+                        Text("PadPilot moves on as soon as the controller sends input.", color = PP.textDim)
+                    }
                 }
-                val candidates = bt.found.values.filter { candidateScore(it, profile) > 0 }.sortedByDescending { candidateScore(it, profile) * 1000 + (it.rssi ?: -200) }
-                val others = bt.found.values.filter { candidateScore(it, profile) == 0 && it.name != null }
-                if (candidates.isEmpty()) Text("Nothing that looks like a controller yet.", color = PP.textDim)
-                candidates.take(6).forEach { d ->
-                    val type = ControllerCatalog.get(d.profileId ?: "")?.displayName ?: if (d.isGamepadClass) "Gamepad" else "Device"
-                    SecondaryButton("Pair  ${d.label}  ·  $type", { bondTo(d) }, Modifier.fillMaxWidth())
-                }
-                if (others.isNotEmpty()) {
-                    Text("Other devices nearby (${others.size}): " + others.take(5).joinToString { it.label }, color = PP.textDim, style = MaterialTheme.typography.bodySmall)
-                    if (profile.isGenericLike()) others.take(4).forEach { d -> SecondaryButton("Pair  ${d.label}", { bondTo(d) }, Modifier.fillMaxWidth()) }
-                }
-            }
-            is PairPhase.Bonding -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text("Pairing with ${p.device.label}…", style = MaterialTheme.typography.titleMedium)
-                }
-                if (bt.pairingRequest == p.device.address || profile.has(Quirk.PAIRING_CONFIRMATION_POPUP)) {
-                    Text("If a pop-up appears, choose Pair / OK (use the TV remote).", color = PP.highlight)
-                }
-            }
-            is PairPhase.Connecting -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text("Paired. Waiting for ${p.name} to connect…", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            is PairPhase.Connected -> Text("✓ Connected as Controller ${p.c.number}", color = PP.good, style = MaterialTheme.typography.headlineSmall)
-            is PairPhase.Failed -> {
-                Text(p.reason, color = PP.bad, style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PrimaryButton("Try again", { vm.perform(com.padpilot.scenarios.FixAction.RESTART_SCAN) {} })
-                    SecondaryButton("What went wrong?", { vm.openTroubleshoot("pair-failed") })
-                }
-            }
-            is PairPhase.WaitingForUser -> {
-                Text(p.instruction, color = PP.warn, style = MaterialTheme.typography.titleMedium)
-                Text("PadPilot moves on as soon as the controller sends input.", color = PP.textDim)
+                if (phase !is PairPhase.Connected) ReconnectLoopHint(bt.reconnectLoops, vm.steps)
+                attempts.takeLast(4).forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
             }
         }
-        if (phase !is PairPhase.Connected) ReconnectLoopHint(bt.reconnectLoops, vm.steps)
-        attempts.takeLast(4).forEach { Text(it, color = PP.textDim, style = MaterialTheme.typography.bodySmall) }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (phase is PairPhase.Searching || phase is PairPhase.Failed) SecondaryButton("Search again", { vm.perform(com.padpilot.scenarios.FixAction.RESTART_SCAN) {} })
-            if (caps.hasTvPairingScreen || caps.hasBluetoothSettingsScreen) SecondaryButton("Use Android's pairing screen", { SystemScreens.openPairingFallback(graph.app) }, Modifier.autoFocus())
+    }
+}
+
+@Composable
+private fun AndroidPairingHelp(combo: ButtonComboStep?, onOpen: () -> Unit) {
+    val pairingMode = if (combo == null) "Put the controller in pairing mode again."
+    else "Put the controller in pairing mode again: hold ${combo.buttons.joinToString(" + ")} for about ${combo.holdSeconds} seconds."
+    Column(
+        Modifier.fillMaxWidth().background(PP.card, RoundedCornerShape(12.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Try Android's pairing screen", style = MaterialTheme.typography.titleMedium, color = PP.text)
+        listOf(pairingMode, "Press the button below.", "Pick your controller in the list.").forEachIndexed { index, action ->
+            MarkedItem("${index + 1}.") { Text(action, color = PP.text) }
         }
-        if (profile.transport == Transport.LOW_ENERGY) Text("Tip: this controller uses Bluetooth Low Energy. If it never appears here, Android's pairing screen often finds it.", color = PP.textDim, style = MaterialTheme.typography.bodySmall)
+        PrimaryButton(OPEN_ANDROID_PAIRING, onOpen)
     }
 }
 
@@ -493,7 +645,7 @@ private fun PairStepView(step: PairStep, profile: ControllerProfile, vm: GuideVi
 @Composable
 private fun ReconnectLoopHint(loops: Map<String, String>, steps: List<GuideStep>) {
     val name = loops.values.firstOrNull() ?: return
-    val combo = steps.filterIsInstance<ButtonComboStep>().firstOrNull()?.forcePairingButtons
+    val combo = pairingCombo(steps)?.buttons
     val action = combo?.let { "Hold ${it.joinToString(" + ")} until the light flashes fast" } ?: "Put it back into pairing mode (fast flashing)"
     Text(
         "$name keeps connecting and dropping straight away. It remembers an old pairing that this TV has deleted. " +
@@ -522,33 +674,32 @@ private fun VerifyStepView(profile: ControllerProfile, vm: GuideViewModel) {
 
     LaunchedEffect(working?.descriptor) { if (working != null) { delay(1800); vm.next() } }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        when {
-            working != null -> {
-                Text("✓ Controller ${working.number} is working!", color = PP.good, style = MaterialTheme.typography.headlineSmall)
-                InputStrip((working.profile ?: profile).art, working.live, Modifier.widthIn(max = 520.dp), height = 44.dp)
-            }
-            candidates.isEmpty() -> {
-                Text("Waiting for the controller to connect…", style = MaterialTheme.typography.titleLarge)
-                Text("Press its home button once. It should appear in the controller list.", color = PP.textDim)
-                if (elapsed > 15_000) {
-                    Text("Still nothing? It may be paired but not connecting.", color = PP.warn)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PrimaryButton("Forget it and pair again", { vm.perform(com.padpilot.scenarios.FixAction.FORGET_AND_REPAIR) {} })
-                        SecondaryButton("Open Bluetooth settings", { SystemScreens.tryStart(graph.app, SystemScreens.bluetoothSettings()) })
-                    }
+    val stillMissing = working == null && candidates.isEmpty() && elapsed > 15_000
+    val silent = working == null && candidates.isNotEmpty() && elapsed > 12_000
+
+    // No starting focus: the button press that tests the controller would also click it.
+    StepPage(vm, focusActions = false, actions = {
+        if (stillMissing || silent) PrimaryButton("Forget it and pair again", { vm.perform(com.padpilot.scenarios.FixAction.FORGET_AND_REPAIR) {} })
+        if (stillMissing) SecondaryButton("Open Bluetooth settings", { SystemScreens.openBluetoothSettings(graph.app) })
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                working != null -> {
+                    Text("✓ Controller ${working.number} is working!", color = PP.good, style = MaterialTheme.typography.headlineSmall)
+                    InputStrip((working.profile ?: profile).art, working.live, Modifier.widthIn(max = 520.dp), height = 44.dp)
                 }
-            }
-            else -> {
-                Text("Press any button or move a stick on the controller.", style = MaterialTheme.typography.titleLarge)
-                InputStrip(profile.art, candidates.first().live, Modifier.widthIn(max = 520.dp), height = 44.dp)
-                if (elapsed > 12_000) {
-                    Text("Connected but nothing happens? That's a known Bluetooth glitch.", color = PP.warn)
-                    PrimaryButton("Forget it and pair again", { vm.perform(com.padpilot.scenarios.FixAction.FORGET_AND_REPAIR) {} })
+                candidates.isEmpty() -> {
+                    Text("Waiting for the controller to connect…", style = MaterialTheme.typography.titleLarge)
+                    Text("${profile.switchOnFor(vm.variantId).asText} It should then appear in the controller list.", color = PP.textDim)
+                    if (stillMissing) Text("Still nothing? It may be paired but not connecting.", color = PP.warn)
+                }
+                else -> {
+                    Text("Press any button or move a stick on the controller.", style = MaterialTheme.typography.titleLarge)
+                    InputStrip(profile.art, candidates.first().live, Modifier.widthIn(max = 520.dp), height = 44.dp)
+                    if (silent) Text("Connected but nothing happens? That's a known Bluetooth glitch.", color = PP.warn)
                 }
             }
         }
-        Box(Modifier.width(1.dp))
     }
 }
 
@@ -556,19 +707,20 @@ private fun VerifyStepView(profile: ControllerProfile, vm: GuideViewModel) {
 
 @Composable
 private fun DoneStepView(step: DoneStep, profile: ControllerProfile, vm: GuideViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("🎮  All set!", style = MaterialTheme.typography.headlineMedium, color = PP.good)
-        Text("Test every button, rumble and more in the controller list.", color = PP.text)
-        if (step.afterNotes.isNotEmpty()) {
-            Text("Good to know", style = MaterialTheme.typography.titleMedium, color = PP.accent)
-            Bullets(step.afterNotes)
-        }
-        if (profile.has(Quirk.FORGET_BEFORE_EVERY_PAIR)) {
-            Text("Next time it won't respond, open PadPilot → ${profile.displayName}. It will forget and re-pair it for you.", color = PP.highlight)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton("Connect another controller", vm::home, Modifier.autoFocus())
-            SecondaryButton("Start this guide again", { vm.start(profile) })
+    StepPage(vm, actions = {
+        PrimaryButton("Connect another controller", vm::home)
+        SecondaryButton("Start this guide again", { vm.start(profile) })
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("🎮  All set!", style = MaterialTheme.typography.headlineMedium, color = PP.good)
+            Text("Test every button, rumble and more in the controller list.", color = PP.text)
+            if (step.afterNotes.isNotEmpty()) {
+                Text("Good to know", style = MaterialTheme.typography.titleMedium, color = PP.accent)
+                Bullets(step.afterNotes)
+            }
+            if (profile.has(Quirk.FORGET_BEFORE_EVERY_PAIR)) {
+                Text("Next time it won't respond, open PadPilot → ${profile.displayName}. It will forget and re-pair it for you.", color = PP.highlight)
+            }
         }
     }
 }

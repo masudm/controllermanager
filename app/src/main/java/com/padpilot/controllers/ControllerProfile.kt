@@ -1,5 +1,6 @@
 package com.padpilot.controllers
 
+import com.padpilot.guide.Control
 import com.padpilot.guide.GuideStep
 
 /**
@@ -22,6 +23,7 @@ data class ControllerProfile(
     val steps: List<GuideStep>,
     /** Short facts shown on the profile's intro page. */
     val notes: List<String>,
+    val switchOn: SwitchOn,
     /** Extra scenario ids offered on every step of this controller's guide. */
     val extraScenarios: List<String> = emptyList(),
     val sortOrder: Int = 100,
@@ -29,11 +31,36 @@ data class ControllerProfile(
     fun stepsFor(variantId: String?): List<GuideStep> =
         steps.filter { it.onlyForVariants.isEmpty() || (variantId != null && variantId in it.onlyForVariants) }
 
+    fun switchOnFor(variantId: String?): SwitchOn = variants.firstOrNull { it.id == variantId }?.switchOn ?: switchOn
+    fun variantFor(name: String): Variant? = variants.firstOrNull { variant -> variant.names.any { it.containsMatchIn(name) } }
+
     fun has(quirk: Quirk) = quirk in quirks
     fun supports(feature: ControllerFeature) = feature in features
 }
 
-data class Variant(val id: String, val label: String, val description: String = "")
+data class Variant(
+    val id: String,
+    val label: String,
+    val description: String = "",
+    /** Overrides the profile's way of switching on. */
+    val switchOn: SwitchOn? = null,
+    /** Bluetooth names that identify this model. */
+    val names: List<Regex> = emptyList(),
+)
+
+/** How to switch on an already paired controller so it reconnects. */
+data class SwitchOn(
+    val buttons: List<String>,
+    val highlight: Set<Control> = emptySet(),
+    val before: List<String> = emptyList(),
+    val tips: List<String> = emptyList(),
+) {
+    val asText: String
+        get() {
+            val press = if (buttons.isEmpty()) emptyList() else listOf("Press ${buttons.joinToString(" + ")}.")
+            return (before + press).joinToString(" ")
+        }
+}
 
 enum class Transport { CLASSIC, LOW_ENERGY, EITHER, USB_ONLY, VENDOR_APP }
 
